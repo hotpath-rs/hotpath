@@ -152,7 +152,7 @@ jobs:
             echo "::endgroup::"
           }
           ex="$CARGO_TARGET_DIR/release/examples"
-          bench fib fib::fib_round 20 "$ex/fib"
+          bench fib fib::fib_round 5 "$ex/fib"
           bench functions-overhead functions_overhead::phase 10 "$ex/functions_overhead"
           bench channels-overhead channels_overhead::phase 10 "$ex/channels_overhead"
           bench 1brc test_metal_benchmarks::onebrc::run 5 "$ex/onebrc" "$DATA" "$CRATE_DIR/data/expected-100M.txt"

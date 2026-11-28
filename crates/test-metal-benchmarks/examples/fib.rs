@@ -2,16 +2,17 @@
 //! `fib_round` wrapper is measured, never the recursion itself. Input and
 //! result go through `black_box` and the result is asserted, so the compiler
 //! can neither fold nor drop the computation. No warm-up: every call is
-//! measured.
+//! measured. Each call takes about 300 ms, so a brief disturbance (an
+//! interrupt, a scheduler hiccup) is a small fraction of it.
 //!
 //! Run with:
 //!   cargo run --release -p test-metal-benchmarks --example fib --features hotpath
 
 use std::hint::black_box;
 
-const N: u64 = 35;
-const EXPECTED: u64 = 9_227_465;
-const MEASURED_CALLS: usize = 20;
+const N: u64 = 40;
+const EXPECTED: u64 = 102_334_155;
+const MEASURED_CALLS: usize = 5;
 
 #[inline(never)]
 fn fib(n: u64) -> u64 {
