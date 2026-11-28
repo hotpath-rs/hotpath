@@ -38,7 +38,7 @@ jobs:
     env:
       RUST_TOOLCHAIN: "1.100.1"
       # `pilot` until the benchmark implementation is frozen, then `final`.
-      PHASE: pilot
+      PHASE: final
       ROWS: "100000000"
       CRATE_DIR: crates/test-metal-benchmarks
       BENCH_ARGS: -p test-drain-criterion --bench drain --features hotpath-alloc-meta,hotpath-cloud-meta
