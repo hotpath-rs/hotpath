@@ -6,7 +6,7 @@ hotpath-rs gives you three complementary views into the memory behavior of a Rus
 - **Per-thread allocations** - bytes allocated and deallocated by each thread. Use it to find which threads generate the allocation traffic.
 - **Process RSS** - the resident memory footprint of the whole process and its peak. Use it to see how much physical memory the program actually holds.
 
-These metrics answer different questions, and none of them replaces the others. A function can allocate gigabytes of short-lived buffers while RSS stays flat, and RSS can grow while allocation counters barely move. Reading them together tells you whether a memory problem is allocation churn, retained data, or something outside the heap entirely.
+Reading them together tells you whether a memory problem is allocation churn, retained data, or something outside the heap entirely.
 
 ## Quick start
 
@@ -94,9 +94,9 @@ To find allocation hotspots, look at two things:
 - **Total and % Total** - which functions dominate the allocation traffic of the whole run.
 - **Avg and percentiles** - which individual calls are expensive, even if they run rarely.
 
-Keep in mind that these numbers measure allocation traffic, not memory held. A function that allocates and frees a buffer on every call can account for most of the allocated bytes while RSS stays completely stable. That traffic still costs CPU time in the allocator, puts pressure on caches and often hides avoidable copies, which is why it's worth reducing even without a memory growth problem. The [Rust profiling guide](/blog/profiling-rust-guide#memory-allocations) walks through a real example that removes gigabytes of `String` clone allocations.
+These numbers measure allocation traffic, not memory held (see [RSS vs allocated bytes](#rss-vs-allocated-bytes)). That traffic still costs CPU time in the allocator, puts pressure on caches and often hides avoidable copies, which is why it's worth reducing even without a memory growth problem. The [Rust profiling guide](/blog/profiling-rust-guide#memory-allocations) walks through a real example that removes gigabytes of `String` clone allocations.
 
-In the live TUI, press `1` to open the Functions tab and press it again to toggle between its Timing and Memory views.
+In the live TUI, press `1` to open the Functions tab and press it again to cycle through its Timing, Memory and CPU views.
 
 ### Exclusive vs cumulative allocation tracking
 
@@ -190,7 +190,7 @@ RSS and the allocation counters measure different things, and they often move in
 - **RSS includes more than your heap allocations.** Code and data of the binary and its libraries, thread stacks, memory-mapped files and allocator metadata all count towards it, and none of them shows up in Alloc or Diff.
 - **Allocation counters include memory that never becomes resident at once.** The allocator reuses the same pages for short-lived allocations, so a program can allocate far more bytes in total than its peak RSS.
 
-The quick start above is a good example: it allocates 6.6 MB in total, with a Max RSS of 6.4 MB that includes the binary and runtime itself. Each 64 KB buffer is freed before the next one is created, so the allocator keeps reusing the same memory. Run the same loop a thousand times longer and the allocated bytes grow a thousandfold, while Max RSS stays roughly where it was. That is why Max RSS and cumulative allocated bytes are not interchangeable: the first measures peak footprint, the second allocation traffic.
+The quick start above is a good example: it allocates 6.6 MB in total, with a Max RSS of 6.4 MB that includes the binary and runtime itself. Each 64 KB buffer is freed before the next one is created, so the allocator keeps reusing the same memory. Run the same loop a thousand times longer and the allocated bytes grow a thousandfold, while Max RSS stays roughly where it was.
 
 ## Investigating suspected memory leaks
 
@@ -303,7 +303,7 @@ Enable `hotpath-alloc` and check the threads section of the report or the TUI Th
 
 **What's the difference between RSS and allocated bytes?**
 
-Allocated bytes count heap allocation traffic made through the global allocator. RSS is the physical memory the whole process occupies, including code, thread stacks, mappings and memory the allocator keeps for reuse. See [RSS vs allocated bytes](#rss-vs-allocated-bytes).
+Allocated bytes count heap allocation traffic; RSS is the physical memory the whole process occupies. See [RSS vs allocated bytes](#rss-vs-allocated-bytes).
 
 **Can hotpath-rs help investigate memory leaks?**
 

@@ -15,7 +15,7 @@ hotpath cloud init
 
 `--benchmark NAME` writes `hotpath/NAME-policy.toml`, a policy for that benchmark only. An existing file is never replaced unless you pass `--force`.
 
-The starting file turns on the [pull request check](#pull-request-check) and lists the three [function sections](#functions-timing). To compare SQL queries, routes, locks or any other resource, add its section from [Sections](#sections): a section the file leaves out is not compared.
+The starting file lists the three [function sections](#functions-timing) and leaves the [pull request check](#pull-request-check) off. To compare SQL queries, routes, locks or any other resource, add its section from [Sections](#sections): a section the file leaves out is not compared.
 
 ### Which file a run uses
 
@@ -38,7 +38,7 @@ Check a file before you push with `hotpath cloud validate-policy`. A refused fil
   "problems": [
     {
       "line": 3,
-      "message": "unknown field `min_chnage`, expected one of `judged`, `fail_check`, `min_percent_change`, `metrics`, `min_calls`"
+      "message": "unknown field `min_chnage`, expected one of `judged`, `fail_check`, `min_percent_change`, `metrics`, `min_calls`, `ignore`"
     }
   ]
 }
@@ -79,7 +79,7 @@ min_calls = 1
 
 Metrics: `avg` and `total` instructions per function. Callgrind counts have no percentiles.
 
-Counts depend on the environment: when the two reports differ in Valgrind version, `rustc` or OS, or one side lacks the Valgrind version, the section is still compared and judged, but the comment and every view carry an `environment mismatch` alert and its regressions never fail the check, since the changes may come from the environment rather than the code. Pin all three in CI, see [CI integration](ci_integration.md#profiling-modes). Instruction counts of an ARM64 Linux report are only accepted from the patched Valgrind build, see [ARM64 runners](ci_integration.md#arm64-runners).
+Counts depend on the environment: when the two reports differ in Valgrind version, `rustc` or OS, the section carries an `environment mismatch` alert and its regressions never fail the check, see [Comparing runs](callgrind.md#comparing-runs). Instruction counts of an ARM64 Linux report are only accepted from the patched Valgrind build, see [ARM64 runners](ci_integration.md#arm64-runners).
 
 The built-in 2% suits deterministic single-threaded workloads. Thread interleaving moves the counts of concurrent code between runs of one commit by an amount that depends on the workload, so run the benchmark a few times, measure that spread and set `min_percent_change` above it; 3% is a conservative start. The [`drain` benchmark policy](/blog/rust-performance-benchmarking#performance-regression-policies-and-budgets) shows these thresholds on a multithreaded benchmark.
 
@@ -304,18 +304,18 @@ The patterns match the same names as the resource's `ignore` and take up to 64 e
 
 Every pull request gets one hotpath-cloud comment for all its benchmarks: a row per benchmark with its result and a link to its comparison, then the broken budgets, regressions and improvements of the benchmarks that have any. Each upload updates it, so results appear as the benchmark jobs finish, and a benchmark that has not uploaded for the latest commit yet shows as waiting.
 
-When the comment is posted is a setting of the repository, not of a policy: the **Pull request comment** toggle on the repository's page on the [dashboard](https://hotpath.rs/app), for anyone with push access.
+When the comment is posted is a setting of the repository, not of a policy: the **PR comments** select on the repository's page on the [dashboard](https://hotpath.rs/app), for anyone with push access.
 
 | Setting | When the comment is posted |
 |---|---|
-| Off | On the first upload of the pull request. The default. |
-| On | Once a benchmark finds a regression, an improvement or a broken [budget](performance_budgets.md), or its upload is refused or its report cannot be read. |
+| Always | On the first upload of the pull request. The default. |
+| On changes | Once a benchmark finds a regression, an improvement or a broken [budget](performance_budgets.md), or its upload is refused or its report cannot be read. |
 
 Once the comment exists it is always updated, so an earlier regression never stays up after a fix.
 
 ### Pull request check
 
-A pull request upload can also post a `hotpath / <benchmark>` check on the pull request's head commit. Set `pr_check` at the top of the file to choose when; the file `hotpath cloud init` writes sets `"fail"`:
+A pull request upload can also post a `hotpath / <benchmark>` check on the pull request's head commit. Set `pr_check` at the top of the file to choose when; the file `hotpath cloud init` writes leaves it out, so the check is off until you add it:
 
 ```toml
 pr_check = "fail"

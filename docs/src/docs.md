@@ -104,7 +104,7 @@ Total: 100.1 KB
 | docs_example::async_function | 1,000 | 0 B     | 0 B     | 0 B     | 0.00%   |
 +------------------------------+-------+---------+---------+---------+---------+
 
-threads - Thread CPU and memory statistics. (Max RSS: 8.6 MB, Alloc: 108.5 KB, Dealloc: 123.8 KB, Diff: -15.3 KB, 4/14)
+threads - Thread CPU and memory statistics. (Max RSS: 8.6 MB, Alloc: 108.5 KB, Dealloc: 123.8 KB, Diff: -15.3 KB)
 +-----------------+------+------+----------+---------+----------+
 | Thread          | Max% | Avg% | Alloc    | Dealloc | Diff     |
 +-----------------+------+------+----------+---------+----------+
@@ -156,7 +156,7 @@ Explore the docs for customization options and advanced profiling features.
 - [Threads](./threads.html) - monitor threads usage
 - [Async Data Flow](./data_flow.html) - monitor channels, streams, and futures
 - [Locks](./locks.html) - track Mutex and RwLock wait and hold times
-- [SQL queries](./sql_tracing.html) - profile query execution time for sqlx and Diesel
+- [SQL queries](./sql_tracing.html) - profile query execution time for sqlx, SeaORM, Diesel and Toasty
 - [HTTP requests](./http_tracing.html) - profile reqwest and ureq client calls per endpoint
 - [HTTP server (axum)](./axum_tracing.html) - profile axum request latency and errors per route
 - [I/O tracing](./io_tracing.html) - monitor bytes, throughput and duration of TCP, Redis, and file operations

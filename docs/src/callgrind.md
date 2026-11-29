@@ -8,7 +8,7 @@ Instruction counts are highly reproducible for deterministic workloads, making t
 
 **Platform support:** x86_64 and aarch64 Linux. On other platforms, the feature compiles but falls back to the standard timing report. Instruction counts are comparable only within one architecture: the same code executes a different number of instructions on x86_64 and aarch64.
 
-On aarch64, a Valgrind bug makes it count instructions incorrectly, so a patched build is required, see [ARM64 Linux](#arm64-linux). ARM64 support is highly experimental and likely to return invalid counts: use x86_64 for counts you rely on.
+ARM64 support is highly experimental and needs a patched Valgrind, see [ARM64 Linux](#arm64-linux).
 
 ## Running under Callgrind
 
@@ -51,7 +51,7 @@ Because of a bug, Valgrind counts instructions incorrectly on ARM64. Use the pat
 
 hotpath.rs accepts ARM64 instruction counts only from the fork's builds (a `functions_icount.tool` such as `callgrind-3.28.0.hotpath-rs-2`) and refuses others at upload. ARM64 support needs hotpath `0.31.0` or newer. [CI integration](./ci_integration.md#arm64-runners) has the full workflow changes for ARM64 runners.
 
-Under Valgrind, hotpath does not report timing, to avoid confusing it with real durations: Callgrind's instrumentation slows execution down substantially, potentially by tens of times or more, so measured times are meaningless. The `icount` (instruction count) report replaces the timing report:
+Callgrind slows execution down by tens of times or more, so under Valgrind hotpath reports no timing. The `icount` (instruction count) report replaces the timing report:
 
 ```
 icount - Inclusive instructions executed per function (Callgrind Ir).
@@ -108,7 +108,7 @@ HOTPATH_OUTPUT_FORMAT=json HOTPATH_OUTPUT_PATH=merged.json \
 - **Instruction counts** come from the Callgrind run, with its own call counts, which can differ slightly from the timing section's for a workload that is not deterministic.
 - **Elapsed time** is the native run's on the timing and allocation sections, and never shown for the instruction counts, which were measured under Valgrind.
 
-Merging needs the `hotpath-callgrind` and `hotpath-cloud` features (`hotpath` `0.30.0` or newer). The Callgrind run refuses a native report that does not belong to it: a different `hotpath` version, benchmark, `rustc`, OS, working directory, git commit or branch, policy file or CI run, a report that is not from a native run, or one without timing (a sampling rate of `0`). It also refuses when it did not count any instructions itself. A refused merge prints `merge failed: ...` with the reason and exits with status 1, whatever `HOTPATH_UPLOAD` says; it writes no report, uploads nothing and leaves an existing output file untouched. A program that panics skips the merge.
+Merging needs the `hotpath-callgrind` and `hotpath-cloud` features (`hotpath` `0.30.0` or newer). The Callgrind run refuses a native report that does not belong to it: a different `hotpath` version, benchmark, `rustc`, OS, working directory, git commit or branch, policy file or CI run, a report that is not from a native run, or one without timing (a sampling rate of `0`). It also refuses when it did not count any instructions itself. A refused merge prints `merge failed: ...` with the reason and exits with status 1; it writes no report, uploads nothing and leaves an existing output file untouched. A program that panics skips the merge.
 
 Both runs must do the same work: the same binary, arguments, environment, inputs and working directory, a fixed workload (fixed inputs and seeds, no network), and nothing the first run leaves behind (a database it fills, files it creates) changing the second.
 

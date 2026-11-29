@@ -169,7 +169,7 @@ hotpath = ["hotpath/hotpath"]
 hotpath-alloc = ["hotpath", "hotpath/hotpath-alloc"]
 ```
 
-With this config, macros can be used directly in the code without any `cfg` gating, and builds without `--features=hotpath` are identical to builds that don't depend on `hotpath` at all.
+With this config, macros can be used directly in the code without any `cfg` gating.
 
 ### Optional dependency
 
@@ -220,4 +220,4 @@ Both setups are run the same way:
 cargo run --features=hotpath
 ```
 
-The optional variant trades extra `cfg` noise in the code for an empty dependency entry when profiling is off. Since the non-optional setup already has no compile-time or runtime cost, prefer it unless your project policy requires the dependency to be absent.
+The optional variant trades extra `cfg` noise for an absent dependency; prefer the non-optional setup unless your project policy requires that.

@@ -60,7 +60,7 @@ https://github.com/user-attachments/assets/2e890417-2b43-4b1b-8657-a5ef3b458153
 - **Time, CPU & memory profiling** - identify expensive functions, allocation hotspots, and investigate memory leaks.
 - **Async observability** - futures, channels and streams.
 - **I/O monitoring** - bytes, throughput, latency of any sync or async IO stream like files, TCP, or compression.
-- **SQL query profiling** - query performance metrics for sqlx and Diesel.
+- **SQL query profiling** - query performance metrics for sqlx, SeaORM, Diesel and Toasty.
 - **HTTP calls profiling** - per-endpoint latency and error metrics for reqwest and ureq.
 - **HTTP server profiling** - per-route response time and error metrics for axum.
 - **Concurrency metrics** - Mutex/RwLock wait time and contention.
@@ -179,7 +179,7 @@ Total: 100.1 KB
 | docs_example::async_function | 1,000 | 0 B     | 0 B     | 0 B     | 0.00%   |
 +------------------------------+-------+---------+---------+---------+---------+
 
-threads - Thread CPU and memory statistics. (Max RSS: 8.6 MB, Alloc: 108.5 KB, Dealloc: 123.8 KB, Diff: -15.3 KB, 5/15)
+threads - Thread CPU and memory statistics. (Max RSS: 8.6 MB, Alloc: 108.5 KB, Dealloc: 123.8 KB, Diff: -15.3 KB)
 +-----------------+------+------+----------+---------+----------+
 | Thread          | Max% | Avg% | Alloc    | Dealloc | Diff     |
 +-----------------+------+------+----------+---------+----------+
@@ -190,8 +190,6 @@ threads - Thread CPU and memory statistics. (Max RSS: 8.6 MB, Alloc: 108.5 KB, D
 | tokio-rt-worker | 0.0% | 0.0% | 4.2 KB   | 471 B   | 3.8 KB   |
 +-----------------+------+------+----------+---------+----------+
 | tokio-rt-worker | 0.0% | 0.0% | 3.3 KB   | 407 B   | 2.9 KB   |
-+-----------------+------+------+----------+---------+----------+
-| hp-functions    | 1.3% | 1.0% | 0 B      | 2.0 KB  | -2.0 KB  |
 +-----------------+------+------+----------+---------+----------+
 ```
 
@@ -209,7 +207,7 @@ Read the [complete guide to profiling Rust applications](https://hotpath.rs/blog
 - [Threads](https://hotpath.rs/threads) - monitor threads usage
 - [Async Data Flow](https://hotpath.rs/data_flow) - monitor channels, streams, and futures
 - [Locks](https://hotpath.rs/locks) - track Mutex and RwLock wait and hold times
-- [SQL queries](https://hotpath.rs/sql_tracing) - profile query execution time for sqlx and Diesel
+- [SQL queries](https://hotpath.rs/sql_tracing) - profile query execution time for sqlx, SeaORM, Diesel and Toasty
 - [HTTP requests](https://hotpath.rs/http_tracing) - profile reqwest and ureq client calls per endpoint
 - [HTTP server (axum)](https://hotpath.rs/axum_tracing) - profile axum request latency and errors per route
 - [I/O tracing](https://hotpath.rs/io_tracing) - monitor bytes, throughput and duration of TCP, Redis, and file operations

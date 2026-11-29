@@ -24,7 +24,7 @@ Results below were measured on an Apple M2 Pro, 100,000 iterations per mode, `--
 
 Two design choices keep the hot path cheap:
 
-- **Lock-free event transport** - every subsystem (functions, channels, streams, futures, locks, SQL) records events into per-thread lock-free chunked SPSC queues. Recording an event is a plain slot store plus one `Release` publish - no mutex, no read-modify-write atomics. A background worker is the single consumer and sweeps all queues every 50 ms.
+- **Lock-free event transport** - every subsystem (functions, channels, streams, futures, locks, SQL, HTTP, server, I/O) records events into per-thread lock-free chunked SPSC queues. Recording an event is a plain slot store plus one `Release` publish - no mutex, no read-modify-write atomics. Each subsystem has its own background worker, the single consumer of its queues, which sweeps them every 50 ms.
 - **Fast clock** - durations are measured with a custom `Instant` (`mach_absolute_time` on macOS, [quanta](https://docs.rs/quanta) on Linux) instead of `std::time::Instant`. A single `now()` call costs **6.1 ns** vs **17.2 ns** for the std clock, and most measurements need two of them.
 
 ## Overhead by profiled type
@@ -95,6 +95,7 @@ HOTPATH_MUTEXES_TIME_SAMPLING_RATE=0.1
 HOTPATH_RW_LOCKS_TIME_SAMPLING_RATE=0.1
 HOTPATH_FUTURES_TIME_SAMPLING_RATE=0.1
 HOTPATH_CHANNELS_TIME_SAMPLING_RATE=0.1
+HOTPATH_IO_TIME_SAMPLING_RATE=0.1
 ```
 
 The same config is available programmatically via [`HotpathGuardBuilder`](https://docs.rs/hotpath/latest/hotpath/struct.HotpathGuardBuilder.html) (`time_sampling_rate` plus per-resource setters); env vars take precedence.

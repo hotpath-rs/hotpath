@@ -97,7 +97,7 @@ Each request counts the queries and outbound requests issued under its route sco
 
 ### Memory per route
 
-With the [`hotpath-alloc`](profiling_modes.md) feature the `server` section gains a second table: how much memory each route's requests allocate. Every request that carries a route scope counts the bytes and the number of allocations made while its future is polled - extractors, `Json` deserialization, the handler body, tower layers below the hotpath layer, response serialization - not only the code inside `#[hotpath::measure]` functions, and the total is inclusive of any measured functions the handler calls. The table lists routes in the same order as the response-time table:
+With the [`hotpath-alloc`](memory_profiling.md) feature the `server` section gains a second table: how much memory each route's requests allocate. Every request that carries a route scope counts the bytes and the number of allocations made while its future is polled - extractors, `Json` deserialization, the handler body, tower layers below the hotpath layer, response serialization - not only the code inside `#[hotpath::measure]` functions, and the total is inclusive of any measured functions the handler calls. The table lists routes in the same order as the response-time table:
 
 ```
 server - HTTP server response time statistics per route.
@@ -122,7 +122,7 @@ server - HTTP server response time statistics per route.
 
 What the numbers mean:
 
-- **Bytes allocated**, not bytes retained: deallocations are not subtracted and peak RSS is not involved, the same semantics as the [functions allocation report](profiling_modes.md). A request that builds and drops a 1 MiB buffer reports 1 MiB.
+- **Bytes allocated**, not bytes retained: deallocations are not subtracted and peak RSS is not involved, the same semantics as the [functions allocation report](memory_profiling.md#profile-allocations-per-function). A request that builds and drops a 1 MiB buffer reports 1 MiB.
 - Only work polled inside the layer's future counts. Work moved to `tokio::spawn` or `spawn_blocking`, or done on a driver's worker thread, is not attributed to the request - the same hole as for function-level allocation profiling.
 - The scope closes when the response head is produced, so a streaming body serialized later by hyper is outside it, matching the route's response time.
 - Layers attached *after* `AxumLayer` in the stack (outside it) are not counted; layers below it are.
