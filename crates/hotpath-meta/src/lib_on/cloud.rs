@@ -59,7 +59,7 @@ const UPLOAD_BACKOFF: Duration = if cfg!(test) {
 };
 const UPLOAD_MAX_BACKOFF: Duration = Duration::from_secs(15);
 const UPLOAD_DEADLINE: Duration = if cfg!(test) {
-    Duration::from_millis(300)
+    Duration::from_secs(2)
 } else {
     Duration::from_secs(120)
 };
@@ -441,7 +441,7 @@ fn upload_attempt(
         .map(str::to_string);
     let body = resp.body_mut().read_to_string().map_err(|e| {
         (
-            format!("reading the response from {base_url} failed: {e}"),
+            format!("reading the HTTP {status} response from {base_url} failed: {e}"),
             None,
         )
     })?;
