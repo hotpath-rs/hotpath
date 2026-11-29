@@ -129,6 +129,8 @@ The workload must run twice in one job doing the same work: fixed inputs and see
 
 ### Failing the job
 
+With hotpath `0.33.2` or newer, an upload that cannot reach hotpath.rs (a connection error, a 502, 503 or 504, a rate limit that ends in time) is retried with backoff for up to 2 minutes, so a server restart does not lose the report; a retry never stores it twice. It counts as failed only once that runs out, or at once for any other error.
+
 `HOTPATH_UPLOAD` decides whether a failed upload fails the job:
 
 | `HOTPATH_UPLOAD` | Upload fails |
