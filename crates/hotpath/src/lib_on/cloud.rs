@@ -21,8 +21,9 @@
 //! response body, 502, 503 or 504. Other statuses and malformed JSON are
 //! final. Minting another token has no side effect. The upload is retried
 //! for up to 2 minutes, from 1s and at most 15s apart, so it outlasts a
-//! server restart: on any request error, a transport error while reading the
-//! response body, 502, 503 or 504. Every attempt carries the same
+//! server restart or a migration applied late: on any request error, a
+//! transport error while reading the response body, 408 and any 5xx. Every
+//! attempt carries the same
 //! `Idempotency-Key`, so the retry of an upload that was stored although its
 //! answer was lost gets that report back instead of storing it twice.
 
@@ -446,7 +447,9 @@ fn upload_attempt(
         )
     })?;
     match interpret(status, request_id, body) {
-        Outcome::Failed { message, body } if matches!(status, 502..=504) => Err((message, body)),
+        Outcome::Failed { message, body } if matches!(status, 408 | 500..=599) => {
+            Err((message, body))
+        }
         outcome => Ok(outcome),
     }
 }
@@ -1468,13 +1471,16 @@ mod tests {
         format!(r#"{{"id":"r1","repository":"a/b","benchmark":"meta",{VERDICT_FIELDS}}}"#)
     }
 
-    /// mockito serves the first mock still missing hits, so the 503s come first.
+    /// mockito serves the first mock still missing hits, so the failures come
+    /// first, in order.
     #[test]
-    fn upload_retries_a_gateway_error() {
+    fn upload_retries_server_errors_and_timeouts() {
         let mut server = mockito::Server::new();
-        let failed = upload_mock(&mut server, 503, "restarting")
-            .expect(2)
-            .create();
+        let failed = [500, 408, 503].map(|status| {
+            upload_mock(&mut server, status, "unavailable")
+                .expect(1)
+                .create()
+        });
         let stored = upload_mock(&mut server, 201, &created_body())
             .expect(1)
             .create();
@@ -1482,7 +1488,7 @@ mod tests {
         let outcome = post_report(&server.url(), "token", "meta", b"{}");
 
         assert!(matches!(outcome, Outcome::Uploaded { .. }), "{outcome:?}");
-        failed.assert();
+        failed.iter().for_each(mockito::Mock::assert);
         stored.assert();
     }
 

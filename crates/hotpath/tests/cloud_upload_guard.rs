@@ -166,19 +166,20 @@ mod tests {
         }
     }
 
+    /// A final rejection: a 408 or 5xx would be retried for minutes.
     #[test]
     fn failed_upload_fails_under_fail_on_error() {
         let dir = scratch_dir("failed");
         let stale = dir.join("response.json");
         std::fs::write(&stale, REGRESSED_BODY).unwrap();
-        let (server, upload) = mock_server(500, r#"{"error":"database error","code":"internal"}"#);
+        let (server, upload) = mock_server(403, r#"{"error":"not installed","code":"forbidden"}"#);
 
         let output = run_upload(&server, &dir, &[("HOTPATH_UPLOAD", "fail-on-error")]);
         let stderr = String::from_utf8_lossy(&output.stderr);
         upload.assert();
         assert_eq!(output.status.code(), Some(1), "stderr:\n{stderr}");
         assert!(
-            stderr.contains("hotpath: upload failed: database error (HTTP 500"),
+            stderr.contains("hotpath: upload failed: not installed (HTTP 403"),
             "stderr:\n{stderr}"
         );
         assert_local_report(&dir);
@@ -189,7 +190,7 @@ mod tests {
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(output.status.success(), "stderr:\n{stderr}");
         assert!(
-            stderr.contains("hotpath: upload failed: database error (HTTP 500"),
+            stderr.contains("hotpath: upload failed: not installed (HTTP 403"),
             "stderr:\n{stderr}"
         );
         assert!(
