@@ -4,7 +4,7 @@
 
 `hotpath` profiles SQL queries in Rust applications, helping you identify slow statements, repetitive query patterns, and unexpected database activity. Queries are grouped by their normalized SQL text, so parameterized executions of the same statement are reported together. For example, 1,000 executions of `SELECT * FROM users WHERE id = ?` appear as a single entry with call count, average latency, percentiles, and total execution time.
 
-The same profiling backend powers sqlx (and SeaORM, which runs on top of it), Diesel, and the Toasty ORM, with more integrations coming soon. Instrumentation is inactive unless the `hotpath` feature is enabled.
+The same profiling backend powers sqlx (and SeaORM, which runs on top of it), Diesel, and the Toasty ORM. Instrumentation is inactive unless the `hotpath` feature is enabled.
 
 The [Rust profiling guide](/blog/profiling-rust-guide#profiling-sql-query-performance) uses this report to find and fix an N+1 query pattern.
 
