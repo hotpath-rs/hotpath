@@ -62,8 +62,6 @@ With profiling disabled `io!` returns its argument unchanged and `io_unwrap` is 
 
 See the [basic_zstd_io](https://github.com/hotpath-rs/hotpath/blob/main/crates/test-io/examples/basic_zstd_io.rs) example, which unwraps a zstd encoder with `io_unwrap` before `finish()`.
 
-Report entries are keyed by creation site and concrete type: wrappers created repeatedly at one `io!` call - for example per accepted connection in a server loop - accumulate into a single entry, so profiler memory stays bounded by the number of `io!` call sites rather than the number of values ever wrapped.
-
 ## Measured layers
 
 Wrapping the underlying resource (a `File`, `TcpStream`, or TLS stream) measures actual resource I/O: every syscall-level read and write, with buffering layers above it invisible.
@@ -84,7 +82,7 @@ let mut reader = hotpath::io!(
 
 ## Compression encoders
 
-Write-side encoders (`flate2::write::GzEncoder`, `brotli::CompressorWriter`, `zstd::stream::write::Encoder`) do their compression work inside the `write` calls they receive, so wrapping the encoder measures compression throughput directly: the write row's Bytes is the uncompressed input and Rate is how fast the codec consumes it. Two usage details keep those numbers honest.
+Write-side encoders (`flate2::write::GzEncoder`, `brotli::CompressorWriter`, `zstd::stream::write::Encoder`) do their compression work inside the `write` calls they receive, so wrapping the encoder measures compression throughput directly: the write row's Bytes is the uncompressed input and Rate is how fast the codec consumes it.
 
 **Flush before unwrapping.** A consuming finalizer (`finish(self)`, `into_inner(self)`) runs after `io_unwrap` has removed the wrapper, so whatever work it performs is invisible to the profiler. Call `flush()` on the wrapper first: the encoder compresses and emits its buffered tail inside an instrumented flush operation, leaving only the stream epilogue to the finalizer. The tail is usually small - for brotli at quality 9 compressing 8 MB, the writes take ~680 ms while flush plus `into_inner` take ~1 ms - but the flush keeps the accounting complete regardless of how much the codec had buffered:
 
@@ -124,9 +122,9 @@ Async operation durations span from the first poll to `Ready`. If an operation's
 
 The terminal report renders reads and writes as stacked sub-tables (a sub-table is skipped if there were no operations of that kind). The write sub-table carries the flush count, and its Errors column aggregates write, flush, and shutdown errors so failures surfaced during flush aren't hidden; per-kind error counts appear in the JSON report, where shutdown operations are also broken out. Metrics are also exposed at `GET /io` and in the TUI on the I/O tab, Bytes sub-tab.
 
-Entries are keyed by creation site: all wrapper instances created at one `io!` call (e.g. per accepted connection in a server) accumulate into a single row, and the `Inst` column shows how many instances that row aggregates. Pass `iter = true` to give every instance its own row instead (displayed as `label`, `label-2`, `label-3`, ...) with individual rates and byte counts - profiler state then grows with the number of instances ever created, so prefer the default aggregation for call sites with unbounded instance churn.
+Entries are keyed by creation site and concrete type: all wrapper instances created at one `io!` call (e.g. per accepted connection in a server) accumulate into a single row, and the `Inst` column shows how many instances that row aggregates. Pass `iter = true` to give every instance its own row instead (displayed as `label`, `label-2`, `label-3`, ...) with individual rates and byte counts - profiler state then grows with the number of instances ever created, so prefer the default aggregation for call sites with unbounded instance churn.
 
-`Rate` is per-operation transfer speed - bytes divided by summed in-flight operation time (waiting included, so on request/response traffic it reads as application-observed speed rather than wire speed). For a row aggregating concurrent instances the rate stays duration-weighted per operation, not the call site's aggregate bandwidth; `Rate * Inst` bounds the aggregate from above when all instances operate concurrently. Under time sampling the rate is computed from timed operations only, and shows `-` in count-only mode.
+`Rate` includes waiting time, so on request/response traffic it reads as application-observed speed rather than wire speed. For a row aggregating concurrent instances the rate stays duration-weighted per operation, not the call site's aggregate bandwidth; `Rate * Inst` bounds the aggregate from above when all instances operate concurrently. Under time sampling the rate is computed from timed operations only, and shows `-` in count-only mode.
 
 The number of I/O wrappers shown is unlimited by default (`0`). Cap it with:
 

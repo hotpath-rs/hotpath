@@ -8,7 +8,7 @@ Instruction counts are highly reproducible for deterministic workloads, making t
 
 **Platform support:** x86_64 and aarch64 Linux. On other platforms, the feature compiles but falls back to the standard timing report. Instruction counts are comparable only within one architecture: the same code executes a different number of instructions on x86_64 and aarch64.
 
-On aarch64, a Valgrind bug makes it count instructions incorrectly, so a patched build is required, see [ARM64 Linux](#arm64-linux). ARM64 support is highly experimental and likely to return invalid counts: use x86_64 for counts you rely on.
+ARM64 support is highly experimental and needs a patched Valgrind, see [ARM64 Linux](#arm64-linux).
 
 ## Running under Callgrind
 
@@ -51,7 +51,7 @@ Because of a bug, Valgrind counts instructions incorrectly on ARM64. Use the pat
 
 hotpath.rs accepts ARM64 instruction counts only from the fork's builds (a `functions_icount.tool` such as `callgrind-3.28.0.hotpath-rs-2`) and refuses others at upload. ARM64 support needs hotpath `0.31.0` or newer. [CI integration](./ci_integration.md#arm64-runners) has the full workflow changes for ARM64 runners.
 
-Under Valgrind, hotpath does not report timing, to avoid confusing it with real durations: Callgrind's instrumentation slows execution down substantially, potentially by tens of times or more, so measured times are meaningless. The `icount` (instruction count) report replaces the timing report:
+Callgrind slows execution down by tens of times or more, so under Valgrind hotpath reports no timing. The `icount` (instruction count) report replaces the timing report:
 
 ```
 icount - Inclusive instructions executed per function (Callgrind Ir).
@@ -126,7 +126,7 @@ Counts are reproducible for deterministic workloads, closely but not guaranteed 
 
 ## Comparing runs
 
-Counts depend on the Valgrind version, the Rust toolchain and the target, so compare counts produced by the same three. The JSON report records the Valgrind build in the section's `tool` field (e.g. `callgrind-3.26.0`, or `callgrind-3.28.0.hotpath-rs-2` for the patched ARM64 build) and the toolchain and OS in `meta`. hotpath.rs compares two reports that differ in any of them anyway, but marks the section with an `environment mismatch` alert on the comment and every view, and its regressions never fail the pull request check, since the changes may come from the environment and not the code; pinning all three in CI, as the [CI integration](./ci_integration.md#profiling-modes) workflows do, is what makes a verdict trustworthy. x86_64 and ARM64 counts are never comparable: a benchmark moved between architectures is compared with its old baseline under that alert until the default branch uploads a new one. Pin the rest of the runtime environment and dependencies too: libc versions, compiler flags and CPU-specific code paths can all change counts. Counts may differ between local and CI environments, even for the same commit.
+Counts depend on the Valgrind version, the Rust toolchain and the target, so compare counts produced by the same three. The JSON report records the Valgrind build in the section's `tool` field (e.g. `callgrind-3.26.0`, or `callgrind-3.28.0.hotpath-rs-2` for the patched ARM64 build) and the toolchain and OS in `meta`. When two reports differ in any of them, hotpath.rs still compares them: differences are reported and regressions are still calculated, but they cannot fail the pull request check, since they may come from the environment rather than the code. The comment carries the alert `functions_icount: environment mismatch (<reason>); potential regressions won't be judged for this run`. Pin all three in CI, as the [CI integration](./ci_integration.md#profiling-modes) workflows do. x86_64 and ARM64 counts are never comparable: a benchmark moved between architectures is compared with its old baseline under that alert until the default branch uploads a new one. Pin the rest of the runtime environment and dependencies too: libc versions, compiler flags and CPU-specific code paths can all change counts. Counts may differ between local and CI environments, even for the same commit.
 
 ## hotpath-cloud CI
 

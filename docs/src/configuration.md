@@ -69,7 +69,7 @@ Measure durations for only a fraction of calls to reduce profiling overhead in e
 | Variable | Description |
 |----------|-------------|
 | `HOTPATH_CALLGRIND_OUT_FILE` | The `--callgrind-out-file` value Valgrind was started with, under the `hotpath-callgrind` feature; `%p` and `%q{VAR}` are expanded like Valgrind does. (default: `callgrind.out.%p`) |
-| `HOTPATH_MERGE_REPORT` | Path of a native run's JSON report, merged into this Callgrind run's report (native timing + Callgrind instruction counts in one report, see [Callgrind](callgrind.md#timing-and-instruction-counts-in-one-report)). Needs the `hotpath-callgrind` and `hotpath-cloud` features; a failed merge exits with status 1 and writes no report. (default: not set) |
+| `HOTPATH_MERGE_REPORT` | Path of a native run's JSON report, merged into this Callgrind run's report (native timing + Callgrind instruction counts in one report, see [Callgrind](callgrind.md#timing-and-instruction-counts-in-one-report)). Needs the `hotpath-callgrind` and `hotpath-cloud` features. (default: not set) |
 | `HOTPATH_CRITERION_ITERATIONS` | Run the selected Criterion benchmark routine exactly this many times and write one report, under one of the `criterion-0-5` to `criterion-0-8` features (see [Criterion benchmarks](criterion.md)). Needs Criterion's test mode and a filter matching one benchmark; must be a positive integer. (default: not set, Criterion runs unchanged) |
 
 ## Metrics Server
@@ -97,7 +97,7 @@ Requires the `hotpath-prometheus` feature, see [Prometheus & Grafana](prometheus
 | `HOTPATH_PROMETHEUS_PORT` | Port for the Prometheus `/metrics` exporter. (default: `6772`) |
 | `HOTPATH_PROMETHEUS_HOST` | Bind address for the exporter. Set to `0.0.0.0` when a Prometheus container must reach it through the Docker bridge gateway; pair it with an auth token. (default: `127.0.0.1`) |
 | `HOTPATH_PROMETHEUS_AUTH_TOKEN` | When set, every scrape must send this token in the `Authorization` header, bare or `Bearer`-prefixed (matches Prometheus' `authorization` scrape config). Same character rules as `HOTPATH_METRICS_AUTH_TOKEN`. (default: `''`) |
-| `HOTPATH_PROMETHEUS_FAST_BUCKETS` | Classic histogram bucket upper bounds, in seconds, for function, lock, channel, future and I/O durations. Comma-separated, positive, strictly ascending, at most `1000`; `+Inf` is always appended and invalid input panics at startup. Only affects the text (classic) exposition, native histograms are unaffected. (default: log-spaced 1-3 steps from `0.00000025` to `10`) |
+| `HOTPATH_PROMETHEUS_FAST_BUCKETS` | Classic histogram bucket upper bounds, in seconds, for function, lock, channel and I/O durations. Comma-separated, positive, strictly ascending, at most `1000`; `+Inf` is always appended and invalid input panics at startup. Only affects the text (classic) exposition, native histograms are unaffected. (default: log-spaced 1-3 steps from `0.00000025` to `10`) |
 | `HOTPATH_PROMETHEUS_SLOW_BUCKETS` | Same as `HOTPATH_PROMETHEUS_FAST_BUCKETS`, for SQL query, outbound HTTP request and server response durations. (default: log-spaced 1-3 steps from `0.0001` to `60`) |
 
 ## TUI

@@ -35,7 +35,7 @@ Set up hotpath-cloud CI integration in this Rust project using the instructions 
 
 If the project does not use hotpath yet, the agent sets up profiling first. It then picks a benchmark with a fixed workload (asking you when the choice is not obvious), adds the `hotpath-cloud` feature, a [regression policy](regression_policy.md), a GitHub Actions workflow, and runs the benchmark locally to verify the report. For public repositories, it asks whether to benchmark pull requests from forks, which need a [separate setup](ci_integration.md#pull-requests-from-forks).
 
-Your agent remains in control: you review and approve edits through its regular permission prompts. It does not commit or upload anything for you. Merge the workflow: the first push to the default branch uploads the baseline, and from then on every pull request gets a performance comment.
+The agent does not commit or upload anything for you. Merge the workflow: the first push to the default branch uploads the baseline, and from then on every pull request gets a performance comment.
 
 ## Manual setup
 

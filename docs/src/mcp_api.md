@@ -162,7 +162,7 @@ The answers have the same shape as the CLI's JSON output, and the arguments mean
 
 ## REST API
 
-The base URL is `https://hotpath.rs/api/v1`. Every request needs a personal API token from <a href="https://hotpath.rs/app/tokens" target="_blank" rel="noopener noreferrer">hotpath.rs/app/tokens</a> in the `Authorization` header; OAuth tokens issued to MCP clients do not work here. Repository access is the same as for [the MCP server](#which-repositories-you-can-read).
+The base URL is `https://hotpath.rs/api/v1`. Requests need a personal API token from <a href="https://hotpath.rs/app/tokens" target="_blank" rel="noopener noreferrer">hotpath.rs/app/tokens</a> in the `Authorization` header, except `GET /policy/default` and `POST /policy/validate`, which need none; OAuth tokens issued to MCP clients do not work here. Repository access is the same as for [the MCP server](#which-repositories-you-can-read).
 
 ```bash
 curl -H "Authorization: Bearer $HOTPATH_API_TOKEN" https://hotpath.rs/api/v1/auth

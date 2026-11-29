@@ -36,7 +36,6 @@ A few things to know:
 
 - `threads` is a default feature of the hotpath crate, so no extra flag is needed - thread monitoring runs whenever the `hotpath` feature is on.
 - The per-thread **Alloc / Dealloc / Diff** columns require the `hotpath-alloc` feature. Without it you still get the CPU metrics.
-- There is zero compile-time or runtime overhead when the `hotpath` feature is disabled - all macros become noops and dependencies are not compiled.
 - hotpath's own `hp-*` threads (metrics server, background workers) are hidden from the thread list; set `HOTPATH_SHOW_INTERNAL_THREADS=1` to see them.
 - The sampling interval defaults to 250ms and is tunable via `HOTPATH_THREADS_INTERVAL_MS`. The number of rows in the final report is capped by `HOTPATH_THREADS_LIMIT` (default: 5).
 
@@ -62,7 +61,7 @@ And per-thread metrics:
 
 **Max %** (`Max%` in the final report) - the peak CPU utilization ever observed for the thread, so short spikes don't disappear between refreshes.
 
-**Avg %** (`Avg%` in the final report) - lifetime average CPU utilization: total CPU time consumed by the thread divided by the profiler's elapsed time. Max% and Avg% together summarize a thread's whole run, which is why they are the two CPU columns kept in the final report.
+**Avg %** (`Avg%` in the final report) - lifetime average CPU utilization: total CPU time consumed by the thread divided by the profiler's elapsed time.
 
 **Alloc / Dealloc** - total bytes allocated and deallocated, attributed to the thread that performed them. Requires the `hotpath-alloc` feature.
 
@@ -85,7 +84,7 @@ threads - Thread CPU and memory statistics. (Max RSS: 7.8 MB, Alloc: 2.1 MB, Dea
 +----------+-------+-------+----------+---------+----------+
 ```
 
-Two things stand out here. `main` barely uses CPU (5.1% on average) yet its Diff is 357.9 KB - it allocated far more than it freed, so it is the first place to look if memory keeps growing (unless it hands that data to other threads, which free it there). `worker-1` averages 97.4% CPU for the whole run - that's the compute hotspot, and since its Diff is near zero, it's CPU-bound rather than allocation-heavy. The final report keeps the two aggregate CPU columns (Max% and Avg%); the instantaneous CPU% and thread Status live in the [TUI](./profiling_modes.md#live-tui-dashboard) and the JSON API, where a point-in-time value is meaningful. This kind of per-thread visibility matters most in latency-critical apps, where one saturated thread can delay everything behind it.
+Two things stand out here. `main` barely uses CPU (5.1% on average) yet its Diff is 357.9 KB - it allocated far more than it freed, so it is the first place to look if memory keeps growing (unless it hands that data to other threads, which free it there). `worker-1` averages 97.4% CPU for the whole run, so it is the compute hotspot. Its near-zero Diff says nothing about allocation volume: check its Alloc and Dealloc columns for that.
 
 The live TUI shows the same data refreshing in real time:
 
@@ -103,11 +102,11 @@ Run with the `hotpath-alloc` feature and watch the Diff column over time. A thre
 
 **What do the thread states Running, Sleeping and Blocked mean?**
 
-`Running` is on-CPU, `Sleeping` is parked or waiting (normal for idle workers), and `Blocked` is an uninterruptible wait, typically disk I/O. Occasional `Blocked` is fine; a thread stuck there is a synchronous I/O bottleneck. Status is a live value, so watch it in the TUI or the JSON API - the final report table shows only the aggregate columns.
+`Running` is on-CPU, `Sleeping` is parked or waiting (normal for idle workers), and `Blocked` is an uninterruptible wait, typically disk I/O. Occasional `Blocked` is fine; a thread stuck there is a synchronous I/O bottleneck. Status is a live value, shown in the TUI and the JSON API.
 
 **How do I monitor per-thread memory allocation in a Tokio app?**
 
-Enable `hotpath-alloc` and name your worker threads so they're distinguishable in the table. Watch for workers with a low Avg% that keep accumulating Diff - they allocate more than they free. A steadily increasing Diff may indicate retained memory, but cross-thread deallocations can make per-thread values misleading. Compare the process-wide Diff and RSS before drawing conclusions. Pair this with [Tokio runtime monitoring](./tokio_runtime.html) to see worker scheduling stats alongside memory. Many [open-source projects using hotpath](./adoption.html) run exactly this setup.
+Enable `hotpath-alloc` and name your worker threads so they're distinguishable in the table. Watch for workers with a low Avg% that keep accumulating Diff - they allocate more than they free. Pair this with [Tokio runtime monitoring](./tokio_runtime.html) to see worker scheduling stats alongside memory.
 
 ---
 

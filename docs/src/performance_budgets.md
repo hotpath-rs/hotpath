@@ -10,18 +10,19 @@ One `[[<resource>.budgets]]` table per rule, under the resource it limits. A pol
 
 ### Functions
 
-Allocations, timing and call count of [instrumented functions](functions.md).
+Allocations, timing, instruction counts and call count of [instrumented functions](functions.md).
 
 ```toml
 [[functions.budgets]]
 match = "my_crate::parser::parse"
 alloc = { avg = "1 KB", total = "10 MB" }
 timing = { avg = "250 us", p95 = "1 ms" }
+icount = { avg = 1200000, total = 1200000000 }
 calls = { min = 1000, max = 1000 }
 message = "parse must stay allocation-light"
 ```
 
-`alloc` takes bytes and `timing` durations, for `avg`, `total` and percentiles. `match` is the function name.
+`alloc` takes bytes and `timing` durations, for `avg`, `total` and percentiles. `icount` takes [instruction counts](callgrind.md) for `avg` and `total`. `match` is the function name.
 
 ### SQL queries
 
@@ -134,13 +135,13 @@ Every rule takes:
 |---|---|
 | `match` | The entry the rule applies to. `*` matches any run of characters, and the pattern must match the whole name. Every entry it matches is checked on its own. |
 | `calls` / `count` / `sent_count` | `{ min, max }` on how many times the entry ran: `calls` for functions, `sent_count` for channels, `count` for the rest. |
-| `alloc`, `timing`, `flow` | Limits on the resource's metrics, as in [Rules](#rules). |
+| `alloc`, `timing`, `icount`, `flow` | Limits on the resource's metrics, as in [Rules](#rules). |
 | `message` | Optional text shown next to a broken rule in the comment, up to 256 bytes. |
 | `fail_check` | Whether a broken rule fails the [pull request check](regression_policy.md#pull-request-check). `true` by default; `false` reports the rule without failing the check. |
 
 **Every rule checks that its entry ran.** Without a `min`, the count must be at least 1, so a `match` with a typo or a renamed function breaks the budget instead of passing silently. Write `calls = { min = 0 }` for an entry that may not run.
 
-`ignore` (the resource's or a section's), `judged`, `min_percent_change`, `min_calls` and `min_percent_total` do not apply to budgets: a rule names its entry explicitly, so it still bounds an entry a section ignores. A resource takes up to 64 rules.
+`ignore` (the resource's or a section's), `judged`, `min_percent_change`, `min_calls` and `min_percent_total` do not apply to budgets: a rule names its entry explicitly, so it still bounds an entry a section ignores.
 
 ### Units
 
@@ -151,7 +152,7 @@ Values carry their unit:
 | durations | `"250 ns"`, `"250 us"`, `"5 ms"`, `"1.5 s"` |
 | bytes | `"512 B"`, `"1 KB"`, `"10 MB"` (1 KB = 1024 B) |
 | bytes per second | `"10 MB"`, `"500 B"` |
-| counts | a whole number: `0`, `1000` |
+| counts, instruction counts | a whole number: `0`, `1000` |
 | per-request numbers | a number: `1`, `2.5` |
 
 A percentile name with a dot is quoted: `timing = { "p99.9" = "5 ms" }`.
