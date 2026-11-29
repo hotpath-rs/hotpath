@@ -82,7 +82,7 @@ let mut reader = hotpath::io!(
 
 ## Compression encoders
 
-Write-side encoders (`flate2::write::GzEncoder`, `brotli::CompressorWriter`, `zstd::stream::write::Encoder`) do their compression work inside the `write` calls they receive, so wrapping the encoder measures compression throughput directly: the write row's Bytes is the uncompressed input and Rate is how fast the codec consumes it. Two usage details keep those numbers honest.
+Write-side encoders (`flate2::write::GzEncoder`, `brotli::CompressorWriter`, `zstd::stream::write::Encoder`) do their compression work inside the `write` calls they receive, so wrapping the encoder measures compression throughput directly: the write row's Bytes is the uncompressed input and Rate is how fast the codec consumes it.
 
 **Flush before unwrapping.** A consuming finalizer (`finish(self)`, `into_inner(self)`) runs after `io_unwrap` has removed the wrapper, so whatever work it performs is invisible to the profiler. Call `flush()` on the wrapper first: the encoder compresses and emits its buffered tail inside an instrumented flush operation, leaving only the stream epilogue to the finalizer. The tail is usually small - for brotli at quality 9 compressing 8 MB, the writes take ~680 ms while flush plus `into_inner` take ~1 ms - but the flush keeps the accounting complete regardless of how much the codec had buffered:
 

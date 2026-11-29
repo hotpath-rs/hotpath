@@ -78,7 +78,7 @@ The [channel wrappers](./data_flow.md) intercept `send`/`recv` inline and add **
 
 ## Reducing overhead: time sampling
 
-For most applications the numbers above are negligible. But if you instrument something extremely hot - a function called millions of times per second, a busy channel - the clock reads become the dominant cost. **Time sampling** addresses exactly that.
+For most applications the numbers above are negligible. But if you instrument something extremely hot - a function called millions of times per second, a busy channel - the clock reads become the dominant cost.
 
 Set a sampling rate in `[0.0, 1.0]` to measure durations for only a fraction of calls:
 

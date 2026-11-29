@@ -84,7 +84,7 @@ threads - Thread CPU and memory statistics. (Max RSS: 7.8 MB, Alloc: 2.1 MB, Dea
 +----------+-------+-------+----------+---------+----------+
 ```
 
-Two things stand out here. `main` barely uses CPU (5.1% on average) yet its Diff is 357.9 KB - it allocated far more than it freed, so it is the first place to look if memory keeps growing (unless it hands that data to other threads, which free it there). `worker-1` averages 97.4% CPU for the whole run - that's the compute hotspot, and since its Diff is near zero, it's CPU-bound rather than allocation-heavy. This kind of per-thread visibility matters most in latency-critical apps, where one saturated thread can delay everything behind it.
+Two things stand out here. `main` barely uses CPU (5.1% on average) yet its Diff is 357.9 KB - it allocated far more than it freed, so it is the first place to look if memory keeps growing (unless it hands that data to other threads, which free it there). `worker-1` averages 97.4% CPU for the whole run, so it is the compute hotspot. Its near-zero Diff says nothing about allocation volume: check its Alloc and Dealloc columns for that.
 
 The live TUI shows the same data refreshing in real time:
 
@@ -106,7 +106,7 @@ Run with the `hotpath-alloc` feature and watch the Diff column over time. A thre
 
 **How do I monitor per-thread memory allocation in a Tokio app?**
 
-Enable `hotpath-alloc` and name your worker threads so they're distinguishable in the table. Watch for workers with a low Avg% that keep accumulating Diff - they allocate more than they free. Pair this with [Tokio runtime monitoring](./tokio_runtime.html) to see worker scheduling stats alongside memory. Many [open-source projects using hotpath](./adoption.html) run exactly this setup.
+Enable `hotpath-alloc` and name your worker threads so they're distinguishable in the table. Watch for workers with a low Avg% that keep accumulating Diff - they allocate more than they free. Pair this with [Tokio runtime monitoring](./tokio_runtime.html) to see worker scheduling stats alongside memory.
 
 ---
 
