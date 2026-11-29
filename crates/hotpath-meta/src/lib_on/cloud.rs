@@ -19,10 +19,12 @@
 //! The OIDC token request is retried up to 5 times, with exponential backoff
 //! from 250ms, on any request error, a transport error while reading the
 //! response body, 502, 503 or 504. Other statuses and malformed JSON are
-//! final. Minting another token has no side effect. The upload is not
-//! retried: a retry is only safe once the server insert is idempotent per
-//! run, otherwise a timed-out upload that was in fact stored would be
-//! duplicated.
+//! final. Minting another token has no side effect. The upload is retried
+//! for up to 2 minutes, from 1s and at most 15s apart, so it outlasts a
+//! server restart: on any request error, a transport error while reading the
+//! response body, 502, 503 or 504. Every attempt carries the same
+//! `Idempotency-Key`, so the retry of an upload that was stored although its
+//! answer was lost gets that report back instead of storing it twice.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -48,6 +50,19 @@ const MINT_BACKOFF: Duration = if cfg!(test) {
     Duration::from_millis(250)
 };
 const UPLOAD_TIMEOUT: Duration = Duration::from_secs(30);
+/// Wait before the first upload retry, doubled for each next one up to
+/// `UPLOAD_MAX_BACKOFF`, until `UPLOAD_DEADLINE` after the first attempt.
+const UPLOAD_BACKOFF: Duration = if cfg!(test) {
+    Duration::from_millis(1)
+} else {
+    Duration::from_secs(1)
+};
+const UPLOAD_MAX_BACKOFF: Duration = Duration::from_secs(15);
+const UPLOAD_DEADLINE: Duration = if cfg!(test) {
+    Duration::from_secs(2)
+} else {
+    Duration::from_secs(120)
+};
 /// Longest raw (unparseable) response body quoted in a message.
 const MAX_QUOTED_BODY: usize = 2000;
 /// Most problems of a refused policy listed in a message; the step summary
@@ -360,7 +375,8 @@ fn mint_attempt(url: &str, request_token: &str) -> Result<String, Mint> {
 }
 
 /// Sends the JSON `body` gzipped under `Content-Encoding: gzip`; the server
-/// caps and meters the decompressed size.
+/// caps and meters the decompressed size. Retries a transient failure until
+/// `UPLOAD_DEADLINE`, every attempt under one random `Idempotency-Key`.
 pub(crate) fn post_report(base_url: &str, token: &str, benchmark: &str, body: &[u8]) -> Outcome {
     let url = format!(
         "{base_url}/api/v1/reports?benchmark={}",
@@ -375,30 +391,80 @@ pub(crate) fn post_report(base_url: &str, token: &str, benchmark: &str, body: &[
             }
         }
     };
-    let mut resp = match agent(UPLOAD_TIMEOUT)
-        .post(&url)
+    let key = upload_key();
+    let started = std::time::Instant::now();
+    let mut backoff = UPLOAD_BACKOFF;
+    let mut attempts = 1;
+    loop {
+        let left = UPLOAD_DEADLINE.saturating_sub(started.elapsed());
+        match upload_attempt(base_url, &url, token, &key, &body, UPLOAD_TIMEOUT.min(left)) {
+            Ok(outcome) => return outcome,
+            Err((message, body)) if started.elapsed() + backoff >= UPLOAD_DEADLINE => {
+                return Outcome::Failed {
+                    message: format!("{message} (after {attempts} attempts)"),
+                    body,
+                }
+            }
+            Err(_) => {
+                std::thread::sleep(backoff);
+                backoff = (backoff * 2).min(UPLOAD_MAX_BACKOFF);
+                attempts += 1;
+            }
+        }
+    }
+}
+
+/// One upload attempt. `Err` is a transient failure, worth retrying: its
+/// message and the response body, when there was one.
+fn upload_attempt(
+    base_url: &str,
+    url: &str,
+    token: &str,
+    key: &str,
+    body: &[u8],
+    timeout: Duration,
+) -> Result<Outcome, (String, Option<String>)> {
+    let mut resp = agent(timeout)
+        .post(url)
         .header("Authorization", &format!("Bearer {token}"))
         .header("Content-Type", "application/json")
         .header("Content-Encoding", "gzip")
+        .header("Idempotency-Key", key)
         .header("X-Hotpath-Version", env!("CARGO_PKG_VERSION"))
-        .send(&body[..])
-    {
-        Ok(resp) => resp,
-        Err(e) => {
-            return Outcome::Failed {
-                message: format!("request to {base_url} failed: {e}"),
-                body: None,
-            }
-        }
-    };
+        .send(body)
+        .map_err(|e| (format!("request to {base_url} failed: {e}"), None))?;
     let status = resp.status().as_u16();
     let request_id = resp
         .headers()
         .get("x-request-id")
         .and_then(|v| v.to_str().ok())
         .map(str::to_string);
-    let body = read_body(&mut resp);
-    interpret(status, request_id, body)
+    let body = resp.body_mut().read_to_string().map_err(|e| {
+        (
+            format!("reading the HTTP {status} response from {base_url} failed: {e}"),
+            None,
+        )
+    })?;
+    match interpret(status, request_id, body) {
+        Outcome::Failed { message, body } if matches!(status, 502..=504) => Err((message, body)),
+        outcome => Ok(outcome),
+    }
+}
+
+/// 128 random bits from std's randomly seeded hasher keys, naming one upload
+/// across its retries.
+fn upload_key() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let half = || {
+        let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+        hasher.write_u128(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos()),
+        );
+        hasher.finish()
+    };
+    format!("{:016x}{:016x}", half(), half())
 }
 
 fn gzip(body: &[u8]) -> std::io::Result<Vec<u8>> {
