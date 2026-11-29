@@ -16,16 +16,15 @@
 //! the local report is written; skips never fail. A report without a policy
 //! fails before a token is minted.
 //!
-//! Both requests are retried with exponential backoff (`retrying`). The
-//! OIDC token request up to 5 times from 250ms, on any request error, a
-//! transport error while reading the response body, 502, 503 or 504; other
-//! statuses and malformed JSON are final. The upload for up to 2 minutes
-//! (`UPLOAD_DEADLINE`), from 1s and at most 15s apart, so it outlasts a
-//! server restart: on any request error, 502, 503, 504, and a 429 whose
-//! `Retry-After` fits the deadline.
-//! Every attempt carries the same `Idempotency-Key`, so the retry of an
-//! upload that was stored although its answer was lost gets that report
-//! back instead of storing it twice.
+//! The OIDC token request is retried up to 5 times, with exponential backoff
+//! from 250ms, on any request error, a transport error while reading the
+//! response body, 502, 503 or 504. Other statuses and malformed JSON are
+//! final. Minting another token has no side effect. The upload is retried
+//! for up to 2 minutes, from 1s and at most 15s apart, so it outlasts a
+//! server restart: on any request error, a transport error while reading the
+//! response body, 502, 503 or 504. Every attempt carries the same
+//! `Idempotency-Key`, so the retry of an upload that was stored although its
+//! answer was lost gets that report back instead of storing it twice.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -50,21 +49,20 @@ const MINT_BACKOFF: Duration = if cfg!(test) {
 } else {
     Duration::from_millis(250)
 };
-/// Longest single upload attempt; a later one gets at most what is left of
-/// `UPLOAD_DEADLINE`.
 const UPLOAD_TIMEOUT: Duration = Duration::from_secs(30);
 /// Wait before the first upload retry, doubled for each next one up to
-/// `UPLOAD_MAX_BACKOFF`.
+/// `UPLOAD_MAX_BACKOFF`, until `UPLOAD_DEADLINE` after the first attempt.
 const UPLOAD_BACKOFF: Duration = if cfg!(test) {
     Duration::from_millis(1)
 } else {
     Duration::from_secs(1)
 };
 const UPLOAD_MAX_BACKOFF: Duration = Duration::from_secs(15);
-/// Bound on all upload attempts and waits together, the one bound on their
-/// number: long enough for a server restart, and it runs in the guard's
-/// `Drop`, before the program exits.
-const UPLOAD_DEADLINE: Duration = Duration::from_secs(120);
+const UPLOAD_DEADLINE: Duration = if cfg!(test) {
+    Duration::from_millis(300)
+} else {
+    Duration::from_secs(120)
+};
 /// Longest raw (unparseable) response body quoted in a message.
 const MAX_QUOTED_BODY: usize = 2000;
 /// Most problems of a refused policy listed in a message; the step summary
@@ -290,97 +288,7 @@ fn run(report: &JsonReport) -> Outcome {
             }
         }
     };
-    post_report(&API_URL, &token, &benchmark, &body, &upload_key())
-}
-
-/// A random key naming this upload across its retries: 128 bits from std's
-/// randomly seeded hasher keys, no extra dependency.
-fn upload_key() -> String {
-    use std::hash::{BuildHasher, Hasher};
-    let half = || {
-        let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
-        hasher.write_u128(
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_nanos()),
-        );
-        hasher.finish()
-    };
-    format!("{:016x}{:016x}", half(), half())
-}
-
-/// How often and how long a request is tried (`retrying`).
-#[derive(Debug, Clone, Copy)]
-struct Retries {
-    max_retries: u32,
-    /// Wait before the first retry, doubled for each next one up to
-    /// `max_backoff`.
-    backoff: Duration,
-    max_backoff: Duration,
-    /// Bound on all attempts and waits together, when there is one: a retry
-    /// whose wait would end past it is not made.
-    deadline: Option<Duration>,
-}
-
-/// How one attempt of a retried request ended.
-enum Try<T> {
-    Done(T),
-    /// A transient failure, holding what the request ends in if no retry
-    /// follows. `retry_after` is the least wait the server asked for.
-    Again {
-        last: T,
-        retry_after: Option<Duration>,
-    },
-}
-
-/// What `retrying` ends in: a final answer, or the last transient failure
-/// once the retries or the deadline ran out.
-enum Retried<T> {
-    Done(T),
-    GaveUp { last: T, attempts: u32 },
-}
-
-/// Runs `attempt` until it is done or `retries` run out. `attempt` gets the
-/// time left before the deadline, for its own timeout.
-fn retrying<T>(retries: Retries, mut attempt: impl FnMut(Duration) -> Try<T>) -> Retried<T> {
-    let started = std::time::Instant::now();
-    let left = || {
-        retries
-            .deadline
-            .map_or(Duration::MAX, |d| d.saturating_sub(started.elapsed()))
-    };
-    let mut retry = 0;
-    loop {
-        match attempt(left()) {
-            Try::Done(value) => return Retried::Done(value),
-            Try::Again { last, retry_after } => {
-                let doubled = retries
-                    .backoff
-                    .saturating_mul(1u32.checked_shl(retry).unwrap_or(u32::MAX));
-                // A `Retry-After` only ever lengthens the wait: a server
-                // answering `0` cannot turn the loop into a busy one.
-                let backoff = doubled.min(retries.max_backoff);
-                let wait = retry_after.map_or(backoff, |after| after.max(backoff));
-                if retry >= retries.max_retries || wait >= left() {
-                    return Retried::GaveUp {
-                        last,
-                        attempts: retry + 1,
-                    };
-                }
-                std::thread::sleep(wait);
-                retry += 1;
-            }
-        }
-    }
-}
-
-/// `message`, saying how many attempts it took when there was more than one.
-fn after_attempts(message: String, attempts: u32) -> String {
-    if attempts > 1 {
-        format!("{message} (after {attempts} attempts)")
-    } else {
-        message
-    }
+    post_report(&API_URL, &token, &benchmark, &body)
 }
 
 /// Why a report without `meta.policy` is not sent, and what to add.
@@ -417,23 +325,20 @@ fn mint_token_with_retries(
 ) -> Result<String, String> {
     let separator = if request_url.contains('?') { '&' } else { '?' };
     let url = format!("{request_url}{separator}audience={AUDIENCE}");
-    let retries = Retries {
-        max_retries,
-        backoff: MINT_BACKOFF,
-        max_backoff: Duration::MAX,
-        deadline: None,
-    };
-    let minted = retrying(retries, |_| match mint_attempt(&url, request_token) {
-        Ok(token) => Try::Done(Ok(token)),
-        Err(Mint::Retryable(message)) => Try::Again {
-            last: Err(message),
-            retry_after: None,
-        },
-        Err(Mint::Fatal(message)) => Try::Done(Err(message)),
-    });
-    match minted {
-        Retried::Done(minted) => minted,
-        Retried::GaveUp { last, attempts } => last.map_err(|m| after_attempts(m, attempts)),
+    let mut retry = 0;
+    loop {
+        match mint_attempt(&url, request_token) {
+            Ok(token) => return Ok(token),
+            Err(Mint::Retryable(_)) if retry < max_retries => {
+                std::thread::sleep(MINT_BACKOFF * (1 << retry));
+                retry += 1;
+            }
+            Err(Mint::Retryable(message)) => {
+                let attempts = retry + 1;
+                return Err(format!("{message} (after {attempts} attempts)"));
+            }
+            Err(Mint::Fatal(message)) => return Err(message),
+        }
     }
 }
 
@@ -470,32 +375,9 @@ fn mint_attempt(url: &str, request_token: &str) -> Result<String, Mint> {
 }
 
 /// Sends the JSON `body` gzipped under `Content-Encoding: gzip`; the server
-/// caps and meters the decompressed size. Every attempt carries `key` as
-/// `Idempotency-Key`.
-pub(crate) fn post_report(
-    base_url: &str,
-    token: &str,
-    benchmark: &str,
-    body: &[u8],
-    key: &str,
-) -> Outcome {
-    let retries = Retries {
-        max_retries: u32::MAX,
-        backoff: UPLOAD_BACKOFF,
-        max_backoff: UPLOAD_MAX_BACKOFF,
-        deadline: Some(UPLOAD_DEADLINE),
-    };
-    post_report_with(base_url, token, benchmark, body, key, retries)
-}
-
-fn post_report_with(
-    base_url: &str,
-    token: &str,
-    benchmark: &str,
-    body: &[u8],
-    key: &str,
-    retries: Retries,
-) -> Outcome {
+/// caps and meters the decompressed size. Retries a transient failure until
+/// `UPLOAD_DEADLINE`, every attempt under one random `Idempotency-Key`.
+pub(crate) fn post_report(base_url: &str, token: &str, benchmark: &str, body: &[u8]) -> Outcome {
     let url = format!(
         "{base_url}/api/v1/reports?benchmark={}",
         url_encode(benchmark)
@@ -509,65 +391,80 @@ fn post_report_with(
             }
         }
     };
-    let posted = retrying(retries, |left| {
-        let sent = agent(UPLOAD_TIMEOUT.min(left))
-            .post(&url)
-            .header("Authorization", &format!("Bearer {token}"))
-            .header("Content-Type", "application/json")
-            .header("Content-Encoding", "gzip")
-            .header("Idempotency-Key", key)
-            .header("X-Hotpath-Version", env!("CARGO_PKG_VERSION"))
-            .send(&body[..]);
-        let mut resp = match sent {
-            Ok(resp) => resp,
-            Err(e) => {
-                return Try::Again {
-                    last: Outcome::Failed {
-                        message: format!("request to {base_url} failed: {e}"),
-                        body: None,
-                    },
-                    retry_after: None,
+    let key = upload_key();
+    let started = std::time::Instant::now();
+    let mut backoff = UPLOAD_BACKOFF;
+    let mut attempts = 1;
+    loop {
+        let left = UPLOAD_DEADLINE.saturating_sub(started.elapsed());
+        match upload_attempt(base_url, &url, token, &key, &body, UPLOAD_TIMEOUT.min(left)) {
+            Ok(outcome) => return outcome,
+            Err((message, body)) if started.elapsed() + backoff >= UPLOAD_DEADLINE => {
+                return Outcome::Failed {
+                    message: format!("{message} (after {attempts} attempts)"),
+                    body,
                 }
             }
-        };
-        let status = resp.status().as_u16();
-        let header = |name: &str| {
-            resp.headers()
-                .get(name)
-                .and_then(|v| v.to_str().ok())
-                .map(str::to_string)
-        };
-        let request_id = header("x-request-id");
-        let retry_after = header("retry-after").and_then(|v| v.trim().parse().ok());
-        let outcome = interpret(status, request_id, read_body(&mut resp));
-        match status {
-            502..=504 => Try::Again {
-                last: outcome,
-                retry_after: None,
-            },
-            // The upload quota: worth waiting for only when the server says
-            // how long and that fits the deadline (`retrying`).
-            429 => match retry_after {
-                Some(secs) => Try::Again {
-                    last: outcome,
-                    retry_after: Some(Duration::from_secs(secs)),
-                },
-                None => Try::Done(outcome),
-            },
-            _ => Try::Done(outcome),
+            Err(_) => {
+                std::thread::sleep(backoff);
+                backoff = (backoff * 2).min(UPLOAD_MAX_BACKOFF);
+                attempts += 1;
+            }
         }
-    });
-    match posted {
-        Retried::Done(outcome) => outcome,
-        Retried::GaveUp {
-            last: Outcome::Failed { message, body },
-            attempts,
-        } => Outcome::Failed {
-            message: after_attempts(message, attempts),
-            body,
-        },
-        Retried::GaveUp { last, .. } => last,
     }
+}
+
+/// One upload attempt. `Err` is a transient failure, worth retrying: its
+/// message and the response body, when there was one.
+fn upload_attempt(
+    base_url: &str,
+    url: &str,
+    token: &str,
+    key: &str,
+    body: &[u8],
+    timeout: Duration,
+) -> Result<Outcome, (String, Option<String>)> {
+    let mut resp = agent(timeout)
+        .post(url)
+        .header("Authorization", &format!("Bearer {token}"))
+        .header("Content-Type", "application/json")
+        .header("Content-Encoding", "gzip")
+        .header("Idempotency-Key", key)
+        .header("X-Hotpath-Version", env!("CARGO_PKG_VERSION"))
+        .send(body)
+        .map_err(|e| (format!("request to {base_url} failed: {e}"), None))?;
+    let status = resp.status().as_u16();
+    let request_id = resp
+        .headers()
+        .get("x-request-id")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let body = resp.body_mut().read_to_string().map_err(|e| {
+        (
+            format!("reading the response from {base_url} failed: {e}"),
+            None,
+        )
+    })?;
+    match interpret(status, request_id, body) {
+        Outcome::Failed { message, body } if matches!(status, 502..=504) => Err((message, body)),
+        outcome => Ok(outcome),
+    }
+}
+
+/// 128 random bits from std's randomly seeded hasher keys, naming one upload
+/// across its retries.
+fn upload_key() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    let half = || {
+        let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+        hasher.write_u128(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos()),
+        );
+        hasher.finish()
+    };
+    format!("{:016x}{:016x}", half(), half())
 }
 
 fn gzip(body: &[u8]) -> std::io::Result<Vec<u8>> {
@@ -867,8 +764,8 @@ mod tests {
     use crate::json::cloud_api::{CommentOutcome, UploadCreated, Verdict};
     use crate::lib_on::cloud::{
         benchmark_name, escape_annotation, interpret, is_truthy, mint_token,
-        mint_token_with_retries, post_report_with, render, store_response, url_encode, Env, Level,
-        Outcome, Retries, UploadMode,
+        mint_token_with_retries, post_report, render, store_response, url_encode, Env, Level,
+        Outcome, UploadMode, UPLOAD_DEADLINE, UPLOAD_TIMEOUT,
     };
 
     const DASHBOARD_URL: &str =
@@ -1559,80 +1456,75 @@ mod tests {
                 "benchmark".into(),
                 "meta".into(),
             ))
-            .match_header("idempotency-key", "key-1")
+            .match_header(
+                "idempotency-key",
+                mockito::Matcher::Regex("^[0-9a-f]{32}$".into()),
+            )
             .with_status(status)
             .with_body(body)
     }
 
-    fn upload(server: &mockito::Server, retries: Retries) -> Outcome {
-        post_report_with(&server.url(), "token", "meta", b"{}", "key-1", retries)
+    fn created_body() -> String {
+        format!(r#"{{"id":"r1","repository":"a/b","benchmark":"meta",{VERDICT_FIELDS}}}"#)
     }
 
-    const QUICK: Retries = Retries {
-        max_retries: u32::MAX,
-        backoff: std::time::Duration::from_millis(1),
-        max_backoff: std::time::Duration::from_millis(5),
-        deadline: Some(std::time::Duration::from_secs(5)),
-    };
-
-    /// Every attempt carries the same key, so the server answers a retry of a
-    /// stored upload with that report (the 200).
+    /// mockito serves the first mock still missing hits, so the 503s come first.
     #[test]
-    fn upload_retries_a_gateway_error_under_one_key() {
+    fn upload_retries_a_gateway_error() {
         let mut server = mockito::Server::new();
         let failed = upload_mock(&mut server, 503, "restarting")
             .expect(2)
             .create();
-        let stored = upload_mock(
-            &mut server,
-            200,
-            &format!(r#"{{"id":"r1","repository":"a/b","benchmark":"meta",{VERDICT_FIELDS}}}"#),
-        )
-        .expect(1)
-        .create();
+        let stored = upload_mock(&mut server, 201, &created_body())
+            .expect(1)
+            .create();
 
-        let outcome = upload(&server, QUICK);
+        let outcome = post_report(&server.url(), "token", "meta", b"{}");
+
         assert!(matches!(outcome, Outcome::Uploaded { .. }), "{outcome:?}");
         failed.assert();
         stored.assert();
     }
 
+    /// The report was stored but its answer was cut off: the retry, under the
+    /// same key, gets the stored report back (the server's 200).
     #[test]
-    fn upload_retries_a_refused_connection_until_the_deadline() {
-        // Bound and dropped: nothing listens on the port.
-        let addr = std::net::TcpListener::bind("127.0.0.1:0")
-            .unwrap()
-            .local_addr()
-            .unwrap();
-        let deadline = std::time::Duration::from_millis(300);
-        let retries = Retries {
-            max_backoff: std::time::Duration::from_millis(20),
-            deadline: Some(deadline),
-            ..QUICK
-        };
-        let started = std::time::Instant::now();
-        let outcome = post_report_with(
-            &format!("http://{addr}"),
-            "token",
-            "meta",
-            b"{}",
-            "key-1",
-            retries,
-        );
-        let Outcome::Failed {
-            message,
-            body: None,
-        } = outcome
-        else {
-            panic!("{outcome:?}");
-        };
-        assert!(
-            message.starts_with(&format!("request to http://{addr} failed")),
-            "{message}"
-        );
-        assert!(message.contains(" attempts)"), "{message}");
-        // Loose: only that the deadline, not the retry count, ended it.
-        assert!(started.elapsed() < deadline * 20, "{:?}", started.elapsed());
+    fn upload_retries_a_dropped_body_under_one_key() {
+        use std::io::{Read, Write};
+
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let created = created_body();
+        let server = std::thread::spawn(move || {
+            let mut keys = Vec::new();
+            for response in [
+                "HTTP/1.1 201 Created\r\nContent-Length: 100\r\n\r\n{\"id".to_string(),
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{created}",
+                    created.len()
+                ),
+            ] {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut request = [0; 4096];
+                let read = stream.read(&mut request).unwrap();
+                let request = String::from_utf8_lossy(&request[..read]).to_lowercase();
+                keys.push(
+                    request
+                        .lines()
+                        .find_map(|l| l.strip_prefix("idempotency-key: "))
+                        .map(str::to_string),
+                );
+                stream.write_all(response.as_bytes()).unwrap();
+            }
+            keys
+        });
+
+        let outcome = post_report(&url, "token", "meta", b"{}");
+
+        assert!(matches!(outcome, Outcome::Uploaded { .. }), "{outcome:?}");
+        let keys = server.join().unwrap();
+        assert!(keys[0].is_some(), "{keys:?}");
+        assert_eq!(keys[0], keys[1]);
     }
 
     #[test]
@@ -1646,7 +1538,8 @@ mod tests {
         .expect(1)
         .create();
 
-        let outcome = upload(&server, QUICK);
+        let outcome = post_report(&server.url(), "token", "meta", b"{}");
+
         let Outcome::Failed { message, .. } = outcome else {
             panic!("{outcome:?}");
         };
@@ -1654,32 +1547,30 @@ mod tests {
         rejected.assert();
     }
 
-    /// A 429 waits for its `Retry-After` only when that fits the deadline.
+    /// Nothing listens on the port: retried until `UPLOAD_DEADLINE`.
     #[test]
-    fn upload_retries_a_rate_limit_only_within_the_deadline() {
-        let limited = r#"{"error":"slow down","code":"rate_limited"}"#;
-        let mut server = mockito::Server::new();
-        let soon = upload_mock(&mut server, 429, limited)
-            .with_header("retry-after", "0")
-            .expect(1)
-            .create();
-        let stored = upload_mock(
-            &mut server,
-            201,
-            &format!(r#"{{"id":"r1","repository":"a/b","benchmark":"meta",{VERDICT_FIELDS}}}"#),
-        )
-        .expect(1)
-        .create();
-        assert!(matches!(upload(&server, QUICK), Outcome::Uploaded { .. }));
-        soon.assert();
-        stored.assert();
+    fn upload_gives_up_at_the_deadline() {
+        let addr = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap();
+        let started = std::time::Instant::now();
 
-        let mut server = mockito::Server::new();
-        let tomorrow = upload_mock(&mut server, 429, limited)
-            .with_header("retry-after", "86400")
-            .expect(1)
-            .create();
-        assert!(matches!(upload(&server, QUICK), Outcome::Failed { .. }));
-        tomorrow.assert();
+        let outcome = post_report(&format!("http://{addr}"), "token", "meta", b"{}");
+
+        let Outcome::Failed {
+            message,
+            body: None,
+        } = outcome
+        else {
+            panic!("{outcome:?}");
+        };
+        assert!(
+            message.starts_with(&format!("request to http://{addr} failed")),
+            "{message}"
+        );
+        assert!(message.ends_with(" attempts)"), "{message}");
+        let elapsed = started.elapsed();
+        assert!(elapsed < UPLOAD_DEADLINE + UPLOAD_TIMEOUT, "{elapsed:?}");
     }
 }
