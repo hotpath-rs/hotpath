@@ -27,6 +27,6 @@ Each repository keeps its 1,000 most recent benchmark reports, or 10,000 on the 
 
 ## What happens to my CI if the hotpath-cloud backend is down?
 
-Your CI keeps working, and you decide how strict it should be. From hotpath `0.33.2`, an upload that cannot reach the server is retried for up to 2 minutes first. With `HOTPATH_UPLOAD=enabled`, a failed upload only logs a warning and the job still passes, so a backend outage never blocks your pipeline. With `HOTPATH_UPLOAD=fail-on-error`, a failed upload fails the job.
+Your CI keeps working, and you decide how strict it should be. With `HOTPATH_UPLOAD=enabled`, a failed upload only logs a warning and the job still passes, so a backend outage never blocks your pipeline. With `HOTPATH_UPLOAD=fail-on-error`, a failed upload fails the job.
 
 Regressions and broken budgets never fail the job either. They are reported in the pull request comment, and they fail the pull request check only if your [regression policy](regression_policy.md#pull-request-check) says so. See [Failing the job](ci_integration.md#failing-the-job) for details.
