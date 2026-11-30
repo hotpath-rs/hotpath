@@ -42,6 +42,10 @@ fn free_fn(v: u64) -> u64 {
 
 #[hotpath::measure(label = "benchmark_measure_labeled")]
 fn labeled_fn(v: u64) -> u64 {
+    // Deliberate regression: fixed extra work on every call.
+    for i in 0..100u64 {
+        black_box(i);
+    }
     black_box(v).wrapping_mul(31)
 }
 
