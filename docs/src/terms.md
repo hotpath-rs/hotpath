@@ -59,11 +59,33 @@ You may only use the hotpath-cloud service as permitted by law. We may investiga
 
 These terms cover the hosted service at hotpath.rs only. The open-source hotpath crates keep their own license.
 
+### Pricing
+
+hotpath-cloud is priced per repository. Public repositories are free, and hotpath-cloud will always offer the free Public plan, shown as Free on the website and dashboard, for them. A private repository needs a paid plan once its [free trial](#subscriptions) ends.
+
+| | Public (Free) | Private | Pro |
+|---|---|---|---|
+| Price | $0 | $49 / month | $99 / month |
+| Repositories | Public | Private | Public or private |
+| Benchmarks per repository | 8 | 8 | 32 |
+| Reports history | Last 1,000 | Last 1,000 | Last 10,000 |
+| API & MCP | Limited | Limited | Unlimited |
+
+To subscribe, open the repository's page on the [dashboard](https://hotpath.rs/app) and choose a plan. Each plan covers one repository.
+
+Custom limits and self-hosted plans are available on demand. Contact support@hotpath.rs for more info.
+
+### Limits
+
+- **Benchmarks:** the number of benchmark names a repository can hold. Only a new name counts: an upload under an existing name is always accepted.
+- **Reports history:** the most recent reports each repository keeps. Older reports are deleted, except each benchmark's latest report and latest baseline.
+- **API & MCP:** requests to the [REST API and MCP server](mcp_api.md) for a repository's reports. They are rate limited on the Public and Private plans. The Pro plan is unlimited under fair use: there is no request quota, but burst rate limits still apply to protect the service from traffic spikes.
+
 ### Payments
 
 Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. Paddle provides all customer service inquiries and handles returns.
 
-Plans, prices and limits are listed on the [pricing](pricing.md) page. Prices are in USD and exclude VAT; Paddle adds the sales tax that applies at checkout and issues the invoice.
+Plans, prices and limits are listed under [Pricing](#pricing). Prices are in USD and exclude VAT; Paddle adds the sales tax that applies at checkout and issues the invoice.
 
 ### Subscriptions
 
