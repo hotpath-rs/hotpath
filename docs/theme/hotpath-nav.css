@@ -116,11 +116,22 @@
     flex: 0 0 auto;
     height: 100%;
     color: var(--hp-nav-fg-dim);
+    text-decoration: none;
     transition: color 0.15s ease;
 }
 
 .hp-github:hover {
     color: var(--hp-nav-fg);
+    text-decoration: none;
+}
+
+.hp-github-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 8px;
+    font-size: 13px;
+    white-space: nowrap;
 }
 
 /* hotpath-cloud: the product entry point, a filled button on the far right.
@@ -151,6 +162,13 @@
     border-color: #ffc980;
     background: #ffc980;
     text-decoration: none;
+}
+
+/* The star count needs about 70px more than the rest of the row */
+@media (max-width: 580px) {
+    .hp-github-stars {
+        display: none;
+    }
 }
 
 /* The full row needs about 490px: tighten it, then drop the prompt and
