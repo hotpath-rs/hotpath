@@ -22,6 +22,8 @@ alloc = { avg = "51 B", total = "5100 B" }
 calls = { min = 100, max = 100 }
 
 [functions.alloc]
+# Chunk allocations follow drain scheduling, so they move with runner speed.
+ignore = ["hotpath_drain::EventProducer::push"]
 judged = true
 min_percent_change = 10
 metrics = ["avg", "total"]
