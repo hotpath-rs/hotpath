@@ -5,20 +5,17 @@
         <a class="hp-brand" href="/" title="hotpath.rs home">
             <span class="hp-brand-prompt" aria-hidden="true">~$</span><span class="hp-brand-cmd">hotpath-rs</span>
         </a>
-        <a class="hp-navlink hp-navlink-cloud" data-route="cloud" href="/cloud" title="hotpath-cloud: performance regressions caught in CI, reported on every PR"><span class="hp-cloud-label">cloud</span></a>
         <a class="hp-navlink" data-route="docs" href="/docs">docs</a>
         <a class="hp-navlink" data-route="blog" href="/blog/">blog</a>
-        <span class="hp-nav-badges">
-            <a href="https://github.com/hotpath-rs/hotpath" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/github/stars/hotpath-rs/hotpath?style=social&cacheSeconds=86400" alt="GitHub Stars" height="20"></a>
-            <a href="https://crates.io/crates/hotpath" target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/crates/d/hotpath?cacheSeconds=86400" alt="crates.io downloads" height="20"></a>
-        </span>
+        <a class="hp-github" href="https://github.com/hotpath-rs/hotpath" target="_blank" rel="noopener noreferrer" aria-label="hotpath-rs on GitHub" title="hotpath-rs on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.4 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8.1 3.2.8.8 1.3 1.9 1.3 3.2 0 4.6-2.8 5.6-5.5 5.9.5.4.9 1.1.9 2.2v3.3c0 .3.1.7.8.6A12 12 0 0 0 12 .3"/></svg></a>
+        <a class="AhrefsAnalytics-event-cloud_nav_click AhrefsAnalytics-prop-placement-header hp-cloud-button" href="/cloud" title="hotpath-cloud: performance regressions caught in CI, reported on every PR"><span><span class="hp-cloud-try">Try </span>hotpath-cloud</span><span class="hp-cloud-arrow" aria-hidden="true">→</span></a>
     </div>
 </nav>
 <script>
     (function () {
         var path = location.pathname;
         // Every docs page, the hotpath-cloud section included, lights up the docs
-        // link; only the /cloud landing page (rendered by the server) marks cloud.
+        // link; only the /cloud landing page (rendered by the server) marks its button.
         var route = (path === '/blog' || path.indexOf('/blog/') === 0) ? 'blog' : 'docs';
         var link = document.querySelector('.hp-navlink[data-route="' + route + '"]');
         if (link) {
@@ -26,20 +23,9 @@
             link.setAttribute('aria-current', 'page');
         }
 
-        // The bar is not sticky: anchor it to the document top (the partial
-        // renders inside .page, whose ancestors may be positioned) and shrink
-        // --hp-nav-offset as it scrolls away so the fixed sidebar and sticky
-        // menu-bar slide up to fill its place.
+        // The partial renders inside .page-wrapper, which mdbook transforms when the
+        // sidebar opens on narrow screens: a fixed bar must live outside it.
         var nav = document.querySelector('.hp-topnav');
-        if (!nav) return;
-        document.body.insertBefore(nav, document.body.firstChild);
-        var root = document.documentElement;
-        function syncNavOffset() {
-            var visible = Math.max(0, nav.offsetHeight - window.scrollY);
-            root.style.setProperty('--hp-nav-offset', visible + 'px');
-        }
-        window.addEventListener('scroll', syncNavOffset, { passive: true });
-        window.addEventListener('resize', syncNavOffset, { passive: true });
-        syncNavOffset();
+        if (nav) document.body.insertBefore(nav, document.body.firstChild);
     })();
 </script>

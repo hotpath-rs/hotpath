@@ -1,7 +1,7 @@
 /* hotpath.rs top nav - shared by the docs and blog books via this theme/ dir.
-   Terminal-prompt styling that ignores the mdbook theme toggle. The bar is not
-   sticky: header.hbs moves it to <body> and keeps --hp-nav-offset in sync as
-   it scrolls away. */
+   Terminal-prompt styling that ignores the mdbook theme toggle. The bar is
+   fixed, outside mdbook's layout: header.hbs moves it to <body>, and the rules
+   at the end of this file push everything else below it. */
 
 /* Top Nav */
 :root {
@@ -16,12 +16,12 @@
 }
 
 .hp-topnav {
-    position: absolute;
+    position: fixed;
     top: 0;
     left: 0;
     right: 0;
     height: var(--hp-nav-h);
-    z-index: 1100;               /* above the fixed sidebar + sticky menu-bar */
+    z-index: 1100;               /* above the fixed sidebar + menu-bar */
     background: var(--hp-nav-bg);
     border-bottom: 1px solid var(--hp-nav-border);
     box-sizing: border-box;
@@ -108,52 +108,114 @@
     box-shadow: 0 2px 10px rgba(255, 180, 84, 0.35);
 }
 
-/* Cloud: the primary product entry point. Flame-gradient label so it reads
-   as more than a plain link. */
-.hp-cloud-label {
-    font-weight: 700;
-    background: linear-gradient(90deg, #ff6b3d, #ffb454 55%, #ffd88a);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent;
-    transition: filter 0.15s ease, opacity 0.15s ease;
-}
-
-/* Muted outside the cloud section, so it never reads as a second active
-   route next to the underlined one */
-.hp-navlink-cloud:not(.active) .hp-cloud-label {
-    opacity: 0.9;
-}
-
-.hp-navlink-cloud:hover .hp-cloud-label {
-    opacity: 1;
-}
-
-.hp-navlink-cloud:hover .hp-cloud-label,
-.hp-navlink-cloud.active .hp-cloud-label {
-    filter: drop-shadow(0 0 6px rgba(255, 140, 60, 0.55));
-}
-
-
-/* The repository's GitHub stars and crates.io downloads, right-aligned;
-   left out where the bar has no room for them. Served by shields.io: the
-   theme cannot use the {{#asset-hash}} copies the pages get. */
-.hp-nav-badges {
-    display: flex;
+/* The repository, closing the left-hand group */
+.hp-github,
+.hp-github:visited {
+    display: inline-flex;
     align-items: center;
-    gap: 0.6rem;
+    flex: 0 0 auto;
+    height: 100%;
+    color: var(--hp-nav-fg-dim);
+    transition: color 0.15s ease;
+}
+
+.hp-github:hover {
+    color: var(--hp-nav-fg);
+}
+
+/* hotpath-cloud: the product entry point, a filled button on the far right.
+   It glows on its own page, where the links have the heat strip. */
+.hp-cloud-button,
+.hp-cloud-button:visited {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    flex: 0 0 auto;
     margin-left: auto;
+    padding: 0 10px;
+    box-sizing: border-box;
+    height: 30px;
+    border: 1px solid var(--hp-ember);
+    border-radius: 6px;
+    background: var(--hp-ember);
+    color: var(--hp-nav-bg);
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.hp-nav-badges img {
-    display: block;
-    height: 20px;
-    width: auto;
+.hp-cloud-button:hover {
+    border-color: #ffc980;
+    background: #ffc980;
+    text-decoration: none;
 }
 
-@media (max-width: 560px) {
-    .hp-nav-badges {
+/* The full row needs about 490px: tighten it, then drop the prompt and
+   arrow, then shorten the button to the product name */
+@media (max-width: 510px) {
+    .hp-topnav-inner {
+        gap: 10px;
+        padding: 0 10px;
+    }
+
+    .hp-brand {
+        font-size: 13px;
+        letter-spacing: 0;
+    }
+
+    .hp-navlink,
+    .hp-navlink:visited {
+        font-size: 12px;
+        letter-spacing: 0;
+    }
+
+    .hp-cloud-button,
+    .hp-cloud-button:visited {
+        padding: 0 7px;
+        font-size: 12px;
+        letter-spacing: 0;
+    }
+}
+
+@media (max-width: 409px) {
+    .hp-topnav-inner {
+        gap: 6px;
+        padding: 0 8px;
+    }
+
+    .hp-brand-prompt,
+    .hp-cloud-arrow {
+        display: none;
+    }
+}
+
+@media (max-width: 359px) {
+    .hp-cloud-try {
+        display: none;
+    }
+}
+
+/* The brand shrinks to its prompt: font-size 0 keeps the name for screen readers */
+@media (max-width: 319px) {
+    .hp-brand {
+        gap: 0;
+    }
+
+    .hp-brand-prompt {
+        display: inline;
+    }
+
+    .hp-brand-cmd {
+        font-size: 0;
+    }
+}
+
+@media (max-width: 249px) {
+    .hp-github,
+    .hp-github:visited {
         display: none;
     }
 }
@@ -162,6 +224,12 @@
 .hp-navlink:focus-visible {
     outline: 2px solid var(--hp-ember);
     outline-offset: -2px;
+}
+
+.hp-github:focus-visible,
+.hp-cloud-button:focus-visible {
+    outline: 2px solid var(--hp-ember);
+    outline-offset: 2px;
 }
 
 /* Site footer - markup lives in the shared index.hbs, so its styles belong
@@ -195,28 +263,30 @@
     text-decoration: underline;
 }
 
-/* Push mdbook's fixed sidebar and sticky menu-bar below the visible part
-   of the nav (--hp-nav-offset, set by header.hbs on scroll) */
+/* Push mdbook's fixed sidebar and menu-bar below the nav */
 .sidebar {
-    top: var(--hp-nav-offset, var(--hp-nav-h)) !important;
+    top: var(--hp-nav-h) !important;
 }
 
-/* Always pinned - no hide-on-scroll-down / reveal-on-scroll-up dance
-   (book.js toggles .sticky and inline `top`; these win over both).
-   The second selector mirrors chrome.css's most specific rule so this
-   loads-later declaration beats its `top: 0 !important`. */
+/* Scrolls away with the page, only the top nav stays pinned (book.js toggles
+   .sticky and inline `top`; these win over both). The second selector mirrors
+   chrome.css's most specific rule so this loads-later declaration beats it. */
 #mdbook-menu-bar,
 html.sidebar-visible #mdbook-menu-bar {
-    position: -webkit-sticky !important;
-    position: sticky !important;
-    top: var(--hp-nav-offset, var(--hp-nav-h)) !important;
+    position: relative !important;
+    top: 0 !important;
 }
 
 #mdbook-body-container {
     padding-top: var(--hp-nav-h);
 }
 
-/* Keep in-page anchor jumps clear of the sticky menu-bar */
+/* Keep in-page anchor jumps clear of the nav; mdbook's own :target margin
+   would add a menu-bar height to it */
 html {
-    scroll-padding-top: calc(var(--menu-bar-height, 50px) + 8px);
+    scroll-padding-top: calc(var(--hp-nav-h) + 8px);
+}
+
+:target {
+    scroll-margin-top: 0;
 }
