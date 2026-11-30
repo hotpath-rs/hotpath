@@ -594,9 +594,18 @@ pub mod tests {
     // cargo run -p test-tokio-async --example early_returns --features hotpath
     #[test]
     fn test_report_footer_hint() {
-        const HINT: &str = "Prevent performance regressions in CI";
+        const HINT: &str = "Catch performance regressions in CI";
+        // This repository has policy files, which hide the hint.
+        let repo = std::env::temp_dir().join(format!("hotpath-footer-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&repo);
+        std::fs::create_dir_all(repo.join(".git")).unwrap();
+        std::fs::create_dir_all(repo.join("hotpath")).unwrap();
+        std::fs::write(repo.join("hotpath/config.toml"), "").unwrap();
+
         let run = |env: &[(&str, &str)]| {
             example("early_returns")
+                .manifest_path(concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.toml"))
+                .current_dir(&repo)
                 .env_remove("HOTPATH_DISABLE_HINTS")
                 .env_remove("HOTPATH_API_TOKEN")
                 .env_remove("HOTPATH_OUTPUT_FORMAT")
@@ -620,5 +629,17 @@ pub mod tests {
                 "Unexpected hint with {env:?}\n\nGot:\n{stdout}"
             );
         }
+
+        for file in ["policy.toml", "ci-policy.toml"] {
+            let path = repo.join("hotpath").join(file);
+            std::fs::write(&path, "").unwrap();
+            let stdout = run(&[]);
+            assert!(
+                !stdout.contains(HINT),
+                "Unexpected hint with {file}\n\nGot:\n{stdout}"
+            );
+            std::fs::remove_file(&path).unwrap();
+        }
+        let _ = std::fs::remove_dir_all(&repo);
     }
 }

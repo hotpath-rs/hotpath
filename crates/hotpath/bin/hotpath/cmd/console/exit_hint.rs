@@ -1,10 +1,12 @@
-//! GitHub star hint printed once the TUI has exited and the terminal is restored.
+//! Hint printed once the TUI has exited and the terminal is restored: a GitHub
+//! star hint, or the hotpath-cloud line when the star hint is not shown.
 //!
-//! Rate limited by a tiny per-user state file (last impression time and total
+//! The star hint is rate limited by a tiny per-user state file (last impression time and total
 //! impression count). Persistence is best-effort: a missing or corrupted file
 //! counts as "never shown", and if the updated state cannot be written the hint
 //! is skipped, so an unwritable state dir can never make it show repeatedly.
 
+use hotpath::json::cloud_api::{cloud_hint_allowed, CLOUD_HINT};
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -17,7 +19,7 @@ const CHANCE_PERCENT: u64 = 20;
 const COOLDOWN: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const MAX_IMPRESSIONS: u32 = 5;
 
-const MESSAGE: &str = concat!(
+const STAR_HINT: &str = concat!(
     "Enjoying hotpath? A GitHub star helps others discover it:\n",
     env!("CARGO_PKG_REPOSITORY")
 );
@@ -104,7 +106,12 @@ struct Env {
     ci: bool,
 }
 
-/// Returns the state to persist if the hint should be shown. The cheap
+/// Conditions shared by both hints.
+fn hints_allowed(session: Session, env: Env) -> bool {
+    !env.disabled && env.interactive && !env.ci && session.ended_cleanly
+}
+
+/// Returns the state to persist if the star hint should be shown. The cheap
 /// session/environment checks run first; only then is `load` called to read
 /// the persisted state, and only after that passes is `roll` (a value in
 /// `0..100`) called. Both closures run at most once.
@@ -115,12 +122,8 @@ fn decide(
     load: impl FnOnce() -> State,
     roll: impl FnOnce() -> u64,
 ) -> Option<State> {
-    let eligible = !env.disabled
-        && env.interactive
-        && !env.ci
-        && session.ended_cleanly
-        && session.received_data
-        && session.duration >= MIN_SESSION;
+    let eligible =
+        hints_allowed(session, env) && session.received_data && session.duration >= MIN_SESSION;
     if !eligible {
         return None;
     }
@@ -135,20 +138,38 @@ pub(crate) fn maybe_print(session: Session) {
         interactive: std::io::stdout().is_terminal(),
         ci: *RUNNING_IN_CI,
     };
-    let Some(path) = state_dir().map(|dir| dir.join(STATE_FILE)) else {
+    if !hints_allowed(session, env) {
         return;
+    }
+    let star = record_star_impression(session, env);
+    if let Some(hint) = select_hint(star, cloud_hint_allowed()) {
+        let _ = writeln!(std::io::stdout(), "{hint}");
+    }
+}
+
+/// The star hint takes precedence over the cloud hint.
+fn select_hint(star: bool, cloud_allowed: bool) -> Option<&'static str> {
+    if star {
+        Some(STAR_HINT)
+    } else {
+        cloud_allowed.then_some(CLOUD_HINT)
+    }
+}
+
+/// Whether to show the star hint; `true` only once its impression is stored.
+fn record_star_impression(session: Session, env: Env) -> bool {
+    let Some(path) = state_dir().map(|dir| dir.join(STATE_FILE)) else {
+        return false;
     };
     let Ok(now) = SystemTime::now().duration_since(UNIX_EPOCH) else {
-        return;
+        return false;
     };
     let Some(next) = decide(session, env, now.as_secs(), || load(&path), random_percent) else {
-        return;
+        return false;
     };
-    // Persist first: if the impression cannot be recorded, stay silent rather
+    // Persist first: if the impression cannot be recorded, skip the hint rather
     // than risk ignoring the cooldown and the impression cap.
-    if store(&path, &next).is_ok() {
-        println!("{MESSAGE}");
-    }
+    store(&path, &next).is_ok()
 }
 
 fn load(path: &Path) -> State {
@@ -194,8 +215,8 @@ fn random_percent() -> u64 {
 #[cfg(test)]
 mod tests {
     use crate::cmd::console::exit_hint::{
-        decide, load, store, Env, Session, State, CHANCE_PERCENT, COOLDOWN, MAX_IMPRESSIONS,
-        MIN_SESSION,
+        decide, hints_allowed, load, select_hint, store, Env, Session, State, CHANCE_PERCENT,
+        CLOUD_HINT, COOLDOWN, MAX_IMPRESSIONS, MIN_SESSION, STAR_HINT,
     };
     use std::cell::Cell;
     use std::path::PathBuf;
@@ -314,6 +335,47 @@ mod tests {
             assert!(!loaded.get(), "loaded state for {session:?} {env:?}");
             assert!(!rolled.get(), "rolled for {session:?} {env:?}");
         }
+    }
+
+    #[test]
+    fn unsafe_exits_allow_no_hint() {
+        // The cloud hint needs neither a minimum duration nor received data.
+        let short_without_data = Session {
+            duration: std::time::Duration::ZERO,
+            received_data: false,
+            ..session()
+        };
+        assert!(hints_allowed(short_without_data, env()));
+
+        let crashed = Session {
+            ended_cleanly: false,
+            ..session()
+        };
+        let disabled = Env {
+            disabled: true,
+            ..env()
+        };
+        let piped = Env {
+            interactive: false,
+            ..env()
+        };
+        let ci = Env { ci: true, ..env() };
+        for (session, env) in [
+            (crashed, env()),
+            (session(), disabled),
+            (session(), piped),
+            (session(), ci),
+        ] {
+            assert!(!hints_allowed(session, env), "{session:?} {env:?}");
+        }
+    }
+
+    #[test]
+    fn star_hint_wins_over_the_cloud_hint() {
+        assert_eq!(select_hint(true, false), Some(STAR_HINT));
+        assert_eq!(select_hint(true, true), Some(STAR_HINT));
+        assert_eq!(select_hint(false, true), Some(CLOUD_HINT));
+        assert_eq!(select_hint(false, false), None);
     }
 
     #[test]

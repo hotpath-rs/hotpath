@@ -7,10 +7,9 @@
 
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::LazyLock;
 use std::time::Duration;
 
-use hotpath::json::cloud_api::API_URL;
+use hotpath::json::cloud_api::{API_TOKEN, API_URL};
 use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::Serialize;
@@ -27,14 +26,6 @@ const QUERY_VALUE: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'.')
     .remove(b'_')
     .remove(b'~');
-
-/// `HOTPATH_API_TOKEN`, trimmed; `None` when unset or blank.
-static API_TOKEN: LazyLock<Option<String>> = LazyLock::new(|| {
-    std::env::var("HOTPATH_API_TOKEN")
-        .ok()
-        .map(|t| t.trim().to_string())
-        .filter(|t| !t.is_empty())
-});
 
 /// One failure of a `hotpath cloud` command, rendered by `Output::emit_error`.
 #[derive(Debug)]

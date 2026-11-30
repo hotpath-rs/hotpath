@@ -1,3 +1,4 @@
+use crate::json::cloud_api::{cloud_hint_allowed, CLOUD_HINT};
 use crate::json::JsonFunctionsList;
 use crate::output::{
     display_percent, floor_char_boundary, format_bytes, format_count_display,
@@ -47,13 +48,8 @@ static DISABLE_HINTS: LazyLock<bool> = LazyLock::new(|| {
         .unwrap_or(false)
 });
 
-/// A set `HOTPATH_API_TOKEN` marks an existing hotpath.rs user, who needs no
-/// cloud hint.
-static HAS_API_TOKEN: LazyLock<bool> =
-    LazyLock::new(|| std::env::var("HOTPATH_API_TOKEN").is_ok_and(|v| !v.trim().is_empty()));
-
 /// Hint line closing a table report written to stdout. Skipped for file
-/// output, when the report is uploaded to hotpath.rs, or a token is set.
+/// output, when the report is uploaded to hotpath.rs, or for hotpath-cloud users.
 pub(crate) fn write_report_footer<W: Write + ?Sized>(
     writer: &mut W,
     output: &OutputDestination,
@@ -61,15 +57,12 @@ pub(crate) fn write_report_footer<W: Write + ?Sized>(
 ) {
     if *DISABLE_HINTS
         || upload_enabled
-        || *HAS_API_TOKEN
         || !matches!(output, OutputDestination::Stdout)
+        || !cloud_hint_allowed()
     {
         return;
     }
-    let _ = writeln!(
-        writer,
-        "└─ Prevent performance regressions in CI → https://hotpath.rs/cloud"
-    );
+    let _ = writeln!(writer, "└─ {CLOUD_HINT}");
 }
 
 pub(crate) fn write_user_metadata_table<W: Write>(
