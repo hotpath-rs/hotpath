@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.33.2] - 2026-12-02
+
+### 🐛 Bug Fixes
+
+- Retry report uploads
+
+- Retry on server errors and timeouts
+
+
+### ⚙️ Miscellaneous Tasks
+
+- Adjust hotpath-cloud hints
+
+- Release 0.33.2
+
+
 ## [0.33.1] - 2026-11-28
 
 ### 🐛 Bug Fixes
