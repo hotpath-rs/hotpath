@@ -1,6 +1,11 @@
 //! Hint printed once the TUI has exited and the terminal is restored: a GitHub
 //! star hint, or the hotpath-cloud line when the star hint is not shown.
 //!
+//! Both need a clean exit from an interactive, non-CI session of at least
+//! [`MIN_CLOUD_SESSION`] that received metrics at least once. The cloud hint
+//! then shows whenever [`cloud_hint_allowed`]; the star hint also needs
+//! [`MIN_STAR_SESSION`] and a random roll, and wins when both qualify.
+//!
 //! The star hint is rate limited by a tiny per-user state file (last impression time and total
 //! impression count). Persistence is best-effort: a missing or corrupted file
 //! counts as "never shown", and if the updated state cannot be written the hint
@@ -12,7 +17,8 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-const MIN_SESSION: Duration = Duration::from_secs(120);
+const MIN_CLOUD_SESSION: Duration = Duration::from_secs(60);
+const MIN_STAR_SESSION: Duration = Duration::from_secs(120);
 /// Percentage of otherwise eligible sessions that show the hint.
 const CHANCE_PERCENT: u64 = 20;
 /// Minimum gap between two impressions; only an actual impression restarts it.
@@ -108,7 +114,12 @@ struct Env {
 
 /// Conditions shared by both hints.
 fn hints_allowed(session: Session, env: Env) -> bool {
-    !env.disabled && env.interactive && !env.ci && session.ended_cleanly
+    !env.disabled
+        && env.interactive
+        && !env.ci
+        && session.ended_cleanly
+        && session.received_data
+        && session.duration >= MIN_CLOUD_SESSION
 }
 
 /// Returns the state to persist if the star hint should be shown. The cheap
@@ -122,9 +133,7 @@ fn decide(
     load: impl FnOnce() -> State,
     roll: impl FnOnce() -> u64,
 ) -> Option<State> {
-    let eligible =
-        hints_allowed(session, env) && session.received_data && session.duration >= MIN_SESSION;
-    if !eligible {
+    if !hints_allowed(session, env) || session.duration < MIN_STAR_SESSION {
         return None;
     }
     let state = load();
@@ -138,21 +147,32 @@ pub(crate) fn maybe_print(session: Session) {
         interactive: std::io::stdout().is_terminal(),
         ci: *RUNNING_IN_CI,
     };
-    if !hints_allowed(session, env) {
-        return;
-    }
-    let star = record_star_impression(session, env);
-    if let Some(hint) = select_hint(star, cloud_hint_allowed()) {
+    let hint = select_hint(
+        session,
+        env,
+        || record_star_impression(session, env),
+        cloud_hint_allowed,
+    );
+    if let Some(hint) = hint {
         let _ = writeln!(std::io::stdout(), "{hint}");
     }
 }
 
-/// The star hint takes precedence over the cloud hint.
-fn select_hint(star: bool, cloud_allowed: bool) -> Option<&'static str> {
-    if star {
+/// At most one hint, the star hint taking precedence over the cloud hint.
+/// Neither closure runs for a session that [`hints_allowed`] rejects, and
+/// `cloud_allowed` runs only when `star` is `false`.
+fn select_hint(
+    session: Session,
+    env: Env,
+    star: impl FnOnce() -> bool,
+    cloud_allowed: impl FnOnce() -> bool,
+) -> Option<&'static str> {
+    if !hints_allowed(session, env) {
+        None
+    } else if star() {
         Some(STAR_HINT)
     } else {
-        cloud_allowed.then_some(CLOUD_HINT)
+        cloud_allowed().then_some(CLOUD_HINT)
     }
 }
 
@@ -215,11 +235,12 @@ fn random_percent() -> u64 {
 #[cfg(test)]
 mod tests {
     use crate::cmd::console::exit_hint::{
-        decide, hints_allowed, load, select_hint, store, Env, Session, State, CHANCE_PERCENT,
-        CLOUD_HINT, COOLDOWN, MAX_IMPRESSIONS, MIN_SESSION, STAR_HINT,
+        decide, load, select_hint, store, Env, Session, State, CHANCE_PERCENT, CLOUD_HINT,
+        COOLDOWN, MAX_IMPRESSIONS, MIN_CLOUD_SESSION, MIN_STAR_SESSION, STAR_HINT,
     };
     use std::cell::Cell;
     use std::path::PathBuf;
+    use std::time::Duration;
 
     const NOW: u64 = 1_800_000_000;
     const DAY: u64 = 24 * 60 * 60;
@@ -228,7 +249,7 @@ mod tests {
 
     fn session() -> Session {
         Session {
-            duration: MIN_SESSION,
+            duration: MIN_STAR_SESSION,
             ended_cleanly: true,
             received_data: true,
         }
@@ -240,6 +261,24 @@ mod tests {
             interactive: true,
             ci: false,
         }
+    }
+
+    fn lasting(duration: Duration) -> Session {
+        Session {
+            duration,
+            ..session()
+        }
+    }
+
+    /// The hint a first-run user gets, with `roll` as the star hint's random
+    /// roll and `cloud` as the answer of `cloud_hint_allowed`.
+    fn hint(session: Session, env: Env, roll: u64, cloud: bool) -> Option<&'static str> {
+        select_hint(
+            session,
+            env,
+            || decide(session, env, NOW, State::default, || roll).is_some(),
+            || cloud,
+        )
     }
 
     fn shown(at: u64, impressions: u32) -> State {
@@ -286,10 +325,8 @@ mod tests {
 
     #[test]
     fn ineligible_sessions_skip_state_and_roll() {
-        let short = Session {
-            duration: MIN_SESSION - std::time::Duration::from_millis(1),
-            ..session()
-        };
+        let too_short = lasting(MIN_CLOUD_SESSION - Duration::from_millis(1));
+        let cloud_only = lasting(MIN_STAR_SESSION - Duration::from_millis(1));
         let crashed = Session {
             ended_cleanly: false,
             ..session()
@@ -308,7 +345,8 @@ mod tests {
             ..env()
         };
         let cases = [
-            (short, env()),
+            (too_short, env()),
+            (cloud_only, env()),
             (crashed, env()),
             (no_data, env()),
             (session(), piped),
@@ -338,44 +376,95 @@ mod tests {
     }
 
     #[test]
-    fn unsafe_exits_allow_no_hint() {
-        // The cloud hint needs neither a minimum duration nor received data.
-        let short_without_data = Session {
-            duration: std::time::Duration::ZERO,
+    fn ineligible_sessions_get_no_hint_and_skip_both_checks() {
+        let ms = Duration::from_millis(1);
+        let no_data = Session {
             received_data: false,
             ..session()
         };
-        assert!(hints_allowed(short_without_data, env()));
-
         let crashed = Session {
             ended_cleanly: false,
             ..session()
-        };
-        let disabled = Env {
-            disabled: true,
-            ..env()
         };
         let piped = Env {
             interactive: false,
             ..env()
         };
         let ci = Env { ci: true, ..env() };
-        for (session, env) in [
+        let disabled = Env {
+            disabled: true,
+            ..env()
+        };
+        let cases = [
+            (lasting(Duration::ZERO), env()),
+            (lasting(MIN_CLOUD_SESSION - ms), env()),
+            (no_data, env()),
             (crashed, env()),
-            (session(), disabled),
             (session(), piped),
             (session(), ci),
-        ] {
-            assert!(!hints_allowed(session, env), "{session:?} {env:?}");
+            (session(), disabled),
+        ];
+        for (session, env) in cases {
+            let star_checked = Cell::new(false);
+            let cloud_checked = Cell::new(false);
+            let hint = select_hint(
+                session,
+                env,
+                || {
+                    star_checked.set(true);
+                    true
+                },
+                || {
+                    cloud_checked.set(true);
+                    true
+                },
+            );
+            assert_eq!(hint, None, "{session:?} {env:?}");
+            assert!(!star_checked.get(), "star checked for {session:?} {env:?}");
+            assert!(
+                !cloud_checked.get(),
+                "cloud checked for {session:?} {env:?}"
+            );
         }
     }
 
     #[test]
-    fn star_hint_wins_over_the_cloud_hint() {
-        assert_eq!(select_hint(true, false), Some(STAR_HINT));
-        assert_eq!(select_hint(true, true), Some(STAR_HINT));
-        assert_eq!(select_hint(false, true), Some(CLOUD_HINT));
-        assert_eq!(select_hint(false, false), None);
+    fn sessions_under_the_star_minimum_get_only_the_cloud_hint() {
+        assert_eq!(MIN_CLOUD_SESSION, Duration::from_secs(60));
+        let ms = Duration::from_millis(1);
+        for duration in [MIN_CLOUD_SESSION, MIN_STAR_SESSION - ms] {
+            let session = lasting(duration);
+            assert_eq!(hint(session, env(), HIT, true), Some(CLOUD_HINT));
+            assert_eq!(hint(session, env(), MISS, true), Some(CLOUD_HINT));
+            // Existing hotpath-cloud users get nothing.
+            assert_eq!(hint(session, env(), HIT, false), None);
+        }
+    }
+
+    #[test]
+    fn long_sessions_prefer_the_star_hint_when_it_is_rolled() {
+        assert_eq!(MIN_STAR_SESSION, Duration::from_secs(120));
+        for duration in [MIN_STAR_SESSION, MIN_STAR_SESSION * 10] {
+            let session = lasting(duration);
+            assert_eq!(hint(session, env(), HIT, true), Some(STAR_HINT));
+            assert_eq!(hint(session, env(), HIT, false), Some(STAR_HINT));
+            assert_eq!(hint(session, env(), MISS, true), Some(CLOUD_HINT));
+            assert_eq!(hint(session, env(), MISS, false), None);
+        }
+        // Once the star hint is chosen the cloud check never runs, so both
+        // hints can never print together.
+        let cloud_checked = Cell::new(false);
+        let hint = select_hint(
+            session(),
+            env(),
+            || true,
+            || {
+                cloud_checked.set(true);
+                true
+            },
+        );
+        assert_eq!(hint, Some(STAR_HINT));
+        assert!(!cloud_checked.get());
     }
 
     #[test]

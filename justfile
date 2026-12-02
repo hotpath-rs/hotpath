@@ -187,7 +187,7 @@ fetch-badges:
     fetch rustfs-rustfs rustfs/rustfs
     fetch apache-opendal apache/opendal
     fetch maplibre-martin maplibre/martin
-    fetch marc2332-freya marc2332/freya
+    fetch freya-rs-freya freya-rs/freya
     fetch parseablehq-parseable parseablehq/parseable
     fetch hotpath-rs-hotpath hotpath-rs/hotpath
 

@@ -129,16 +129,16 @@ pub fn find_git_root(start: &Path) -> Option<PathBuf> {
 }
 
 /// Whether the checkout at `git_root` has the shared policy file or one of any
-/// benchmark. Looks at names only; an unreadable directory has none.
+/// benchmark (`policy.toml` or `*-policy.toml` in `hotpath/`). Looks at names
+/// only; an unreadable directory has none.
 pub(crate) fn has_policy_file(git_root: &Path) -> bool {
     let Ok(entries) = std::fs::read_dir(git_root.join(POLICY_DIR)) else {
         return false;
     };
     entries.flatten().any(|entry| {
-        entry
-            .file_name()
-            .to_str()
-            .is_some_and(|name| name.ends_with(SHARED_POLICY_FILE))
+        entry.file_name().to_str().is_some_and(|name| {
+            name == SHARED_POLICY_FILE || name.ends_with(BENCHMARK_POLICY_SUFFIX)
+        })
     })
 }
 
