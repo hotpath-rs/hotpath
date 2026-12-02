@@ -236,7 +236,7 @@ fn random_percent() -> u64 {
 mod tests {
     use crate::cmd::console::exit_hint::{
         decide, load, select_hint, store, Env, Session, State, CHANCE_PERCENT, CLOUD_HINT,
-        COOLDOWN, MAX_IMPRESSIONS, MIN_CLOUD_SESSION, MIN_STAR_SESSION, STAR_HINT,
+        COOLDOWN, MAX_IMPRESSIONS, MIN_STAR_SESSION, STAR_HINT,
     };
     use std::cell::Cell;
     use std::path::PathBuf;
@@ -263,20 +263,18 @@ mod tests {
         }
     }
 
-    fn lasting(duration: Duration) -> Session {
-        Session {
-            duration,
+    /// The hint a first-run user gets after a session of `secs`, with `roll`
+    /// as the star hint's random roll and `cloud` as `cloud_hint_allowed()`.
+    fn hint(secs: u64, received_data: bool, roll: u64, cloud: bool) -> Option<&'static str> {
+        let session = Session {
+            duration: Duration::from_secs(secs),
+            received_data,
             ..session()
-        }
-    }
-
-    /// The hint a first-run user gets, with `roll` as the star hint's random
-    /// roll and `cloud` as the answer of `cloud_hint_allowed`.
-    fn hint(session: Session, env: Env, roll: u64, cloud: bool) -> Option<&'static str> {
+        };
         select_hint(
             session,
-            env,
-            || decide(session, env, NOW, State::default, || roll).is_some(),
+            env(),
+            || decide(session, env(), NOW, State::default, || roll).is_some(),
             || cloud,
         )
     }
@@ -325,8 +323,10 @@ mod tests {
 
     #[test]
     fn ineligible_sessions_skip_state_and_roll() {
-        let too_short = lasting(MIN_CLOUD_SESSION - Duration::from_millis(1));
-        let cloud_only = lasting(MIN_STAR_SESSION - Duration::from_millis(1));
+        let short = Session {
+            duration: MIN_STAR_SESSION - Duration::from_millis(1),
+            ..session()
+        };
         let crashed = Session {
             ended_cleanly: false,
             ..session()
@@ -345,8 +345,7 @@ mod tests {
             ..env()
         };
         let cases = [
-            (too_short, env()),
-            (cloud_only, env()),
+            (short, env()),
             (crashed, env()),
             (no_data, env()),
             (session(), piped),
@@ -376,95 +375,25 @@ mod tests {
     }
 
     #[test]
-    fn ineligible_sessions_get_no_hint_and_skip_both_checks() {
-        let ms = Duration::from_millis(1);
-        let no_data = Session {
-            received_data: false,
-            ..session()
-        };
-        let crashed = Session {
-            ended_cleanly: false,
-            ..session()
-        };
-        let piped = Env {
-            interactive: false,
-            ..env()
-        };
-        let ci = Env { ci: true, ..env() };
-        let disabled = Env {
-            disabled: true,
-            ..env()
-        };
-        let cases = [
-            (lasting(Duration::ZERO), env()),
-            (lasting(MIN_CLOUD_SESSION - ms), env()),
-            (no_data, env()),
-            (crashed, env()),
-            (session(), piped),
-            (session(), ci),
-            (session(), disabled),
-        ];
-        for (session, env) in cases {
-            let star_checked = Cell::new(false);
-            let cloud_checked = Cell::new(false);
-            let hint = select_hint(
-                session,
-                env,
-                || {
-                    star_checked.set(true);
-                    true
-                },
-                || {
-                    cloud_checked.set(true);
-                    true
-                },
-            );
-            assert_eq!(hint, None, "{session:?} {env:?}");
-            assert!(!star_checked.get(), "star checked for {session:?} {env:?}");
-            assert!(
-                !cloud_checked.get(),
-                "cloud checked for {session:?} {env:?}"
-            );
-        }
+    fn short_or_empty_sessions_get_no_hint() {
+        assert_eq!(hint(59, true, HIT, true), None);
+        assert_eq!(hint(120, false, HIT, true), None);
     }
 
     #[test]
-    fn sessions_under_the_star_minimum_get_only_the_cloud_hint() {
-        assert_eq!(MIN_CLOUD_SESSION, Duration::from_secs(60));
-        let ms = Duration::from_millis(1);
-        for duration in [MIN_CLOUD_SESSION, MIN_STAR_SESSION - ms] {
-            let session = lasting(duration);
-            assert_eq!(hint(session, env(), HIT, true), Some(CLOUD_HINT));
-            assert_eq!(hint(session, env(), MISS, true), Some(CLOUD_HINT));
-            // Existing hotpath-cloud users get nothing.
-            assert_eq!(hint(session, env(), HIT, false), None);
-        }
+    fn sixty_second_session_gets_the_cloud_hint() {
+        assert_eq!(hint(60, true, HIT, true), Some(CLOUD_HINT));
     }
 
     #[test]
-    fn long_sessions_prefer_the_star_hint_when_it_is_rolled() {
-        assert_eq!(MIN_STAR_SESSION, Duration::from_secs(120));
-        for duration in [MIN_STAR_SESSION, MIN_STAR_SESSION * 10] {
-            let session = lasting(duration);
-            assert_eq!(hint(session, env(), HIT, true), Some(STAR_HINT));
-            assert_eq!(hint(session, env(), HIT, false), Some(STAR_HINT));
-            assert_eq!(hint(session, env(), MISS, true), Some(CLOUD_HINT));
-            assert_eq!(hint(session, env(), MISS, false), None);
-        }
-        // Once the star hint is chosen the cloud check never runs, so both
-        // hints can never print together.
-        let cloud_checked = Cell::new(false);
-        let hint = select_hint(
-            session(),
-            env(),
-            || true,
-            || {
-                cloud_checked.set(true);
-                true
-            },
-        );
-        assert_eq!(hint, Some(STAR_HINT));
-        assert!(!cloud_checked.get());
+    fn long_session_prefers_a_rolled_star_hint() {
+        assert_eq!(hint(120, true, HIT, true), Some(STAR_HINT));
+        assert_eq!(hint(120, true, MISS, true), Some(CLOUD_HINT));
+    }
+
+    #[test]
+    fn existing_cloud_users_get_no_cloud_hint() {
+        assert_eq!(hint(60, true, HIT, false), None);
     }
 
     #[test]

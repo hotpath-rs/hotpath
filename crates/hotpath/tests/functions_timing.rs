@@ -630,24 +630,13 @@ pub mod tests {
             );
         }
 
-        // A name that only ends in `policy.toml` is not a policy file.
-        std::fs::write(repo.join("hotpath/unrelatedpolicy.toml"), "").unwrap();
+        // Which names count is unit tested in `policy_file.rs`.
+        std::fs::write(repo.join("hotpath/policy.toml"), "").unwrap();
         let stdout = run(&[]);
         assert!(
-            stdout.contains(HINT),
-            "Expected hint with unrelatedpolicy.toml\n\nGot:\n{stdout}"
+            !stdout.contains(HINT),
+            "Unexpected hint with a policy file\n\nGot:\n{stdout}"
         );
-
-        for file in ["policy.toml", "ci-policy.toml"] {
-            let path = repo.join("hotpath").join(file);
-            std::fs::write(&path, "").unwrap();
-            let stdout = run(&[]);
-            assert!(
-                !stdout.contains(HINT),
-                "Unexpected hint with {file}\n\nGot:\n{stdout}"
-            );
-            std::fs::remove_file(&path).unwrap();
-        }
         let _ = std::fs::remove_dir_all(&repo);
     }
 }

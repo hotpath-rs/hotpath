@@ -135,11 +135,13 @@ pub(crate) fn has_policy_file(git_root: &Path) -> bool {
     let Ok(entries) = std::fs::read_dir(git_root.join(POLICY_DIR)) else {
         return false;
     };
-    entries.flatten().any(|entry| {
-        entry.file_name().to_str().is_some_and(|name| {
-            name == SHARED_POLICY_FILE || name.ends_with(BENCHMARK_POLICY_SUFFIX)
-        })
-    })
+    entries
+        .flatten()
+        .any(|entry| entry.file_name().to_str().is_some_and(is_policy_file_name))
+}
+
+fn is_policy_file_name(name: &str) -> bool {
+    name == SHARED_POLICY_FILE || name.ends_with(BENCHMARK_POLICY_SUFFIX)
 }
 
 /// The policy a run of `benchmark` in the checkout at `git_root` is judged
@@ -300,4 +302,19 @@ fn repository_path(root: &Path, resolved: &Path) -> Option<String> {
         })
         .collect::<Option<Vec<_>>>()?;
     (!segments.is_empty()).then(|| segments.join("/"))
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::json::policy_file::is_policy_file_name;
+
+    #[test]
+    fn policy_file_names() {
+        for name in ["policy.toml", "ci-policy.toml"] {
+            assert!(is_policy_file_name(name), "{name}");
+        }
+        for name in ["unrelatedpolicy.toml", "config.toml", "policy.toml.bak"] {
+            assert!(!is_policy_file_name(name), "{name}");
+        }
+    }
 }
