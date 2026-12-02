@@ -1,23 +1,31 @@
-//! GitHub star hint printed once the TUI has exited and the terminal is restored.
+//! Hint printed once the TUI has exited and the terminal is restored: a GitHub
+//! star hint, or the hotpath-cloud line when the star hint is not shown.
 //!
-//! Rate limited by a tiny per-user state file (last impression time and total
+//! Both need a clean exit from an interactive, non-CI session of at least
+//! [`MIN_CLOUD_SESSION`] that received metrics at least once. The cloud hint
+//! then shows whenever [`cloud_hint_allowed`]; the star hint also needs
+//! [`MIN_STAR_SESSION`] and a random roll, and wins when both qualify.
+//!
+//! The star hint is rate limited by a tiny per-user state file (last impression time and total
 //! impression count). Persistence is best-effort: a missing or corrupted file
 //! counts as "never shown", and if the updated state cannot be written the hint
 //! is skipped, so an unwritable state dir can never make it show repeatedly.
 
+use hotpath::json::cloud_api::{cloud_hint_allowed, CLOUD_HINT};
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-const MIN_SESSION: Duration = Duration::from_secs(120);
+const MIN_CLOUD_SESSION: Duration = Duration::from_secs(60);
+const MIN_STAR_SESSION: Duration = Duration::from_secs(120);
 /// Percentage of otherwise eligible sessions that show the hint.
 const CHANCE_PERCENT: u64 = 20;
 /// Minimum gap between two impressions; only an actual impression restarts it.
 const COOLDOWN: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const MAX_IMPRESSIONS: u32 = 5;
 
-const MESSAGE: &str = concat!(
+const STAR_HINT: &str = concat!(
     "Enjoying hotpath? A GitHub star helps others discover it:\n",
     env!("CARGO_PKG_REPOSITORY")
 );
@@ -104,7 +112,17 @@ struct Env {
     ci: bool,
 }
 
-/// Returns the state to persist if the hint should be shown. The cheap
+/// Conditions shared by both hints.
+fn hints_allowed(session: Session, env: Env) -> bool {
+    !env.disabled
+        && env.interactive
+        && !env.ci
+        && session.ended_cleanly
+        && session.received_data
+        && session.duration >= MIN_CLOUD_SESSION
+}
+
+/// Returns the state to persist if the star hint should be shown. The cheap
 /// session/environment checks run first; only then is `load` called to read
 /// the persisted state, and only after that passes is `roll` (a value in
 /// `0..100`) called. Both closures run at most once.
@@ -115,13 +133,7 @@ fn decide(
     load: impl FnOnce() -> State,
     roll: impl FnOnce() -> u64,
 ) -> Option<State> {
-    let eligible = !env.disabled
-        && env.interactive
-        && !env.ci
-        && session.ended_cleanly
-        && session.received_data
-        && session.duration >= MIN_SESSION;
-    if !eligible {
+    if !hints_allowed(session, env) || session.duration < MIN_STAR_SESSION {
         return None;
     }
     let state = load();
@@ -135,20 +147,49 @@ pub(crate) fn maybe_print(session: Session) {
         interactive: std::io::stdout().is_terminal(),
         ci: *RUNNING_IN_CI,
     };
+    let hint = select_hint(
+        session,
+        env,
+        || record_star_impression(session, env),
+        cloud_hint_allowed,
+    );
+    if let Some(hint) = hint {
+        let _ = writeln!(std::io::stdout(), "{hint}");
+    }
+}
+
+/// At most one hint, the star hint taking precedence over the cloud hint.
+/// Neither closure runs for a session that [`hints_allowed`] rejects, and
+/// `cloud_allowed` runs only when `star` is `false`.
+fn select_hint(
+    session: Session,
+    env: Env,
+    star: impl FnOnce() -> bool,
+    cloud_allowed: impl FnOnce() -> bool,
+) -> Option<&'static str> {
+    if !hints_allowed(session, env) {
+        None
+    } else if star() {
+        Some(STAR_HINT)
+    } else {
+        cloud_allowed().then_some(CLOUD_HINT)
+    }
+}
+
+/// Whether to show the star hint; `true` only once its impression is stored.
+fn record_star_impression(session: Session, env: Env) -> bool {
     let Some(path) = state_dir().map(|dir| dir.join(STATE_FILE)) else {
-        return;
+        return false;
     };
     let Ok(now) = SystemTime::now().duration_since(UNIX_EPOCH) else {
-        return;
+        return false;
     };
     let Some(next) = decide(session, env, now.as_secs(), || load(&path), random_percent) else {
-        return;
+        return false;
     };
-    // Persist first: if the impression cannot be recorded, stay silent rather
+    // Persist first: if the impression cannot be recorded, skip the hint rather
     // than risk ignoring the cooldown and the impression cap.
-    if store(&path, &next).is_ok() {
-        println!("{MESSAGE}");
-    }
+    store(&path, &next).is_ok()
 }
 
 fn load(path: &Path) -> State {
@@ -194,11 +235,12 @@ fn random_percent() -> u64 {
 #[cfg(test)]
 mod tests {
     use crate::cmd::console::exit_hint::{
-        decide, load, store, Env, Session, State, CHANCE_PERCENT, COOLDOWN, MAX_IMPRESSIONS,
-        MIN_SESSION,
+        decide, load, select_hint, store, Env, Session, State, CHANCE_PERCENT, CLOUD_HINT,
+        COOLDOWN, MAX_IMPRESSIONS, MIN_STAR_SESSION, STAR_HINT,
     };
     use std::cell::Cell;
     use std::path::PathBuf;
+    use std::time::Duration;
 
     const NOW: u64 = 1_800_000_000;
     const DAY: u64 = 24 * 60 * 60;
@@ -207,7 +249,7 @@ mod tests {
 
     fn session() -> Session {
         Session {
-            duration: MIN_SESSION,
+            duration: MIN_STAR_SESSION,
             ended_cleanly: true,
             received_data: true,
         }
@@ -219,6 +261,22 @@ mod tests {
             interactive: true,
             ci: false,
         }
+    }
+
+    /// The hint a first-run user gets after a session of `secs`, with `roll`
+    /// as the star hint's random roll and `cloud` as `cloud_hint_allowed()`.
+    fn hint(secs: u64, received_data: bool, roll: u64, cloud: bool) -> Option<&'static str> {
+        let session = Session {
+            duration: Duration::from_secs(secs),
+            received_data,
+            ..session()
+        };
+        select_hint(
+            session,
+            env(),
+            || decide(session, env(), NOW, State::default, || roll).is_some(),
+            || cloud,
+        )
     }
 
     fn shown(at: u64, impressions: u32) -> State {
@@ -266,7 +324,7 @@ mod tests {
     #[test]
     fn ineligible_sessions_skip_state_and_roll() {
         let short = Session {
-            duration: MIN_SESSION - std::time::Duration::from_millis(1),
+            duration: MIN_STAR_SESSION - Duration::from_millis(1),
             ..session()
         };
         let crashed = Session {
@@ -314,6 +372,28 @@ mod tests {
             assert!(!loaded.get(), "loaded state for {session:?} {env:?}");
             assert!(!rolled.get(), "rolled for {session:?} {env:?}");
         }
+    }
+
+    #[test]
+    fn short_or_empty_sessions_get_no_hint() {
+        assert_eq!(hint(59, true, HIT, true), None);
+        assert_eq!(hint(120, false, HIT, true), None);
+    }
+
+    #[test]
+    fn sixty_second_session_gets_the_cloud_hint() {
+        assert_eq!(hint(60, true, HIT, true), Some(CLOUD_HINT));
+    }
+
+    #[test]
+    fn long_session_prefers_a_rolled_star_hint() {
+        assert_eq!(hint(120, true, HIT, true), Some(STAR_HINT));
+        assert_eq!(hint(120, true, MISS, true), Some(CLOUD_HINT));
+    }
+
+    #[test]
+    fn existing_cloud_users_get_no_cloud_hint() {
+        assert_eq!(hint(60, true, HIT, false), None);
     }
 
     #[test]

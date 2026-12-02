@@ -11,6 +11,8 @@ use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
 
+use crate::json::policy_file::{find_git_root, has_policy_file};
+
 /// Base URL of the hotpath.rs API when nothing overrides it.
 pub const DEFAULT_BASE_URL: &str = "https://hotpath.rs";
 
@@ -18,6 +20,28 @@ pub const DEFAULT_BASE_URL: &str = "https://hotpath.rs";
 /// overrides the default for staging or self-hosted backends.
 pub static API_URL: LazyLock<String> =
     LazyLock::new(|| normalize_base_url(std::env::var("HOTPATH_API_URL").ok()));
+
+/// `HOTPATH_API_TOKEN`, trimmed; `None` when unset or blank.
+pub static API_TOKEN: LazyLock<Option<String>> = LazyLock::new(|| {
+    std::env::var("HOTPATH_API_TOKEN")
+        .ok()
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+});
+
+/// Hint line closing the table report and the TUI, shown when
+/// [`cloud_hint_allowed`].
+pub const CLOUD_HINT: &str = "Catch performance regressions in CI → https://hotpath.rs/cloud";
+
+/// Existing hotpath-cloud users need no hint: they have [`API_TOKEN`] set, or
+/// work in a git repository with a policy file.
+pub fn cloud_hint_allowed() -> bool {
+    API_TOKEN.is_none()
+        && !std::env::current_dir()
+            .ok()
+            .and_then(|cwd| find_git_root(&cwd))
+            .is_some_and(|root| has_policy_file(&root))
+}
 
 /// Turns the raw value of `HOTPATH_API_URL` into a base URL: trimmed, without
 /// trailing slashes, `DEFAULT_BASE_URL` when unset or blank.
