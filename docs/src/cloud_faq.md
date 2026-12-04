@@ -2,10 +2,11 @@
 
 ## What data can the GitHub App access?
 
-The hotpath GitHub App has **no access to your code**. It requests only two permissions:
+The hotpath GitHub App has **no access to your code**. It requests only three permissions:
 
 - **Pull requests: write** - to post the performance comment on a pull request.
 - **Checks: write** - to optionally report the result of each benchmark as a `hotpath / <benchmark>` check.
+- **Issues: write** - to open an issue when a performance regression is detected.
 
 The only data hotpath-cloud receives from your CI is the benchmark reports that your workflow uploads. See [CI integration](ci_integration.md#setup) for details.
 

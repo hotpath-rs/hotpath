@@ -6,7 +6,7 @@ What counts as a regression is customizable with a [regression policy](regressio
 
 ## Setup
 
-Log in at <a href="https://hotpath.rs/app" target="_blank" rel="noopener noreferrer">hotpath.rs/app</a> and install the [hotpath-rs GitHub App](https://github.com/apps/hotpath-rs) on the repository from the dashboard. The app has no access to your code, only write access to pull requests to post comments, and to checks to report the result of each benchmark.
+Log in at <a href="https://hotpath.rs/app" target="_blank" rel="noopener noreferrer">hotpath.rs/app</a> and install the [hotpath-rs GitHub App](https://github.com/apps/hotpath-rs) on the repository from the dashboard. The app has no access to your code, only write access to pull requests to post comments, to checks to report the result of each benchmark, and to issues to open one when a performance regression is detected.
 
 hotpath-cloud requires `hotpath` `0.30.0` or newer.
 

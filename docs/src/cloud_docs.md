@@ -23,7 +23,7 @@ function hotpathTrack(name, placement) {
 }
 </script>
 
-The GitHub App asks for minimal permissions: **no access to your source code**, only pull request write access to post comments, and checks to optionally report the status of each benchmark. The only data it gets from your CI is the benchmark reports your workflow uploads.
+The GitHub App asks for minimal permissions: **no access to your source code**, only pull request write access to post comments, checks to optionally report the status of each benchmark, and issues to open one when a performance regression is detected. The only data it gets from your CI is the benchmark reports your workflow uploads.
 
 ## AI setup (recommended)
 
