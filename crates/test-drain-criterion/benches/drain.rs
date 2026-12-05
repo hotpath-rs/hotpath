@@ -19,4 +19,4 @@ fn bench_drain(c: &mut Criterion) {
 }
 
 criterion_group!(benches, bench_drain);
-criterion_main!(benches);
+criterion_main!(allocator = tikv_jemallocator::Jemalloc; benches);

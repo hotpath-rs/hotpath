@@ -10,6 +10,10 @@ hotpath-drain = { workspace = true }
 hotpath-meta = { workspace = true, features = ["criterion-0-8"] }
 criterion = { version = "0.8", default-features = false }
 
+# The benchmark runs on jemalloc; tikv-jemalloc-sys does not build on MSVC.
+[target.'cfg(not(target_env = "msvc"))'.dependencies]
+tikv-jemallocator = "0.6"
+
 [features]
 hotpath-meta = ["hotpath-drain/hotpath-meta", "hotpath-meta/hotpath-meta"]
 hotpath-alloc-meta = ["hotpath-meta", "hotpath-drain/hotpath-alloc-meta", "hotpath-meta/hotpath-alloc-meta"]
