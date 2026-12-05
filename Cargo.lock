@@ -4864,6 +4864,7 @@ dependencies = [
  "hotpath",
  "libsqlite3-sys",
  "parking_lot",
+ "tikv-jemallocator",
  "tokio",
  "ureq",
 ]
@@ -5061,6 +5062,7 @@ dependencies = [
  "criterion 0.8.2",
  "hotpath-drain",
  "hotpath-meta",
+ "tikv-jemallocator",
 ]
 
 [[package]]

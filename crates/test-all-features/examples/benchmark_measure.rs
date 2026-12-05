@@ -208,7 +208,7 @@ fn drive_first_calls() -> u64 {
         .wrapping_add(WIDGET.first_render(3))
 }
 
-#[hotpath::main]
+#[hotpath::main(allocator = tikv_jemallocator::Jemalloc)]
 fn main() {
     let start = std::time::Instant::now();
     let total = drive_first_calls().wrapping_add(run_drivers());

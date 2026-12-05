@@ -34,3 +34,7 @@ axum = "0.8"
 diesel = { version = "2.3", default-features = false, features = ["sqlite"] }
 libsqlite3-sys = { version = "0.30", features = ["bundled"] }
 ureq = { version = "3", default-features = false }
+
+# The cloud benchmarks run on jemalloc; tikv-jemalloc-sys does not build on MSVC.
+[target.'cfg(not(target_env = "msvc"))'.dependencies]
+tikv-jemallocator = "0.6"

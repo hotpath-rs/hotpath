@@ -231,7 +231,7 @@ fn call_web_server(base: &str) {
 }
 
 #[tokio::main]
-#[hotpath::main]
+#[hotpath::main(allocator = tikv_jemallocator::Jemalloc)]
 async fn main() {
     let overall = Instant::now();
 
