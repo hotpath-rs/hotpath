@@ -43,7 +43,7 @@ There are two ways to wire the workflow, depending on where pull requests come f
 
 The fork setup also handles pull requests from the same repository, so a project that accepts both needs only that one.
 
-Both setups run the benchmark in **merged** mode (native timing + Callgrind instruction counts in one report), the recommended mode on Linux runners, x86_64 and ARM64 (ARM64 is highly experimental and needs a patched Valgrind, see [ARM64 runners](#arm64-runners)). One build runs twice: natively, for timing, allocations and every other section, then under Valgrind's [Callgrind](callgrind.md), which adds instruction counts and uploads one merged report. Timing on shared runners is too noisy to judge small changes, while instruction counts are reproducible for a deterministic workload, so the counts are judged and the timing is shown next to them. Where Valgrind cannot run the benchmark, use [native mode](#native); [Profiling modes](#profiling-modes) compares the modes.
+Both setups run the benchmark in **merged** mode (native timing + Callgrind instruction counts in one report), the recommended mode on Linux runners, x86_64 and ARM64 (ARM64 needs the patched Valgrind build, see [ARM64 runners](#arm64-runners)). One build runs twice: natively, for timing, allocations and every other section, then under Valgrind's [Callgrind](callgrind.md), which adds instruction counts and uploads one merged report. Timing on shared runners is too noisy to judge small changes, while instruction counts are reproducible for a deterministic workload, so the counts are judged and the timing is shown next to them. Where Valgrind cannot run the benchmark, use [native mode](#native); [Profiling modes](#profiling-modes) compares the modes.
 
 ## Pull requests from the same repository
 
@@ -120,7 +120,7 @@ What each part is for:
 - **The merge.** `HOTPATH_MERGE_REPORT` names the native run's report. The Callgrind run takes it as the base, adds its own instruction counts and uploads the result. It checks that both runs come from the same build, checkout, benchmark and CI run first. A failed merge fails the step, writes no JSON and uploads nothing. [Timing and instruction counts in one report](callgrind.md#timing-and-instruction-counts-in-one-report) describes what a merged report carries.
 - **Run both runs from the same directory inside the checkout**, so the git information and the policy file are found and the two reports describe the same checkout. The repository root is the recommended working directory; a Cargo workspace below it is covered in [Cargo workspaces below the repository root](#cargo-workspaces-below-the-repository-root). The native report goes outside the checkout (`runner.temp`), to a different file than the merged one.
 - **Pinned environment.** Instruction counts depend on the Valgrind version, the Rust toolchain and the OS (including the architecture). When the two reports differ in any of them, the section gets an `environment mismatch` alert and its regressions cannot fail the check, see [Comparing runs](callgrind.md#comparing-runs). So pin the runner label, the Valgrind package and the toolchain instead of `ubuntu-latest` and `stable`, and bump them deliberately: the first push to the default branch after a bump uploads the new baseline, and pull requests compared with the old one show the alert until then. A runner label is not an immutable image, so system libraries can still change under it; the pins make reports comparable, not identical.
-- **`--instr-atstart=no`** keeps Callgrind's instrumentation off until hotpath turns it on at guard creation. That cuts the cost of startup, but the program still runs under Valgrind the whole time. It changes speed, not counts; [Callgrind options](callgrind.md#callgrind-options) explains it and the options not to pass.
+- **`--instr-atstart=no`** keeps Callgrind's instrumentation off until hotpath turns it on at guard creation. That cuts the cost of startup, but the program still runs under Valgrind the whole time. Either way hotpath counts only what runs between guard creation and drop, see [What is counted](callgrind.md#what-is-counted).
 - **`HOTPATH_CALLGRIND_OUT_FILE`** names the same file as `--callgrind-out-file`, here outside the checkout. Without it hotpath looks for `callgrind.out.<pid>` in the working directory.
 - **`test -s` and the `jq` check.** The response file is written only when the server accepted the report, and removed when the upload was skipped or failed, so `test -s` fails the job when no report was stored. Keep its path absolute: a relative one resolves against the working directory of the benchmark program. Give every uploading program its own file. The `jq` check fails the job when the stored report is not a merged one with both instruction counts and timing.
 - **A longer timeout**, for Valgrind, which runs the benchmark tens of times slower. The `hotpath-callgrind` feature also costs one extra call per measured invocation in the native run, which is visible in its timings.
@@ -373,7 +373,7 @@ Source links in reports and pull request comments require the path of the Cargo 
 
 Merged mode needs:
 
-- a Linux runner, x86_64 or ARM64; on ARM64 (highly experimental), the patched Valgrind and hotpath `0.31.0` or newer, see [ARM64 runners](#arm64-runners);
+- a Linux runner, x86_64 or ARM64; on ARM64, the patched Valgrind and hotpath `0.31.0` or newer, see [ARM64 runners](#arm64-runners);
 - a CPU-bound workload: its time goes into computation, not into network, disk, sleeps, timers or a database service, and it is not dominated by many threads racing each other (Valgrind serializes threads, so their interleaving moves the counts);
 - the code to judge in functions with `#[hotpath::measure]` (or `measure_all`): `measure_block!` blocks are not counted;
 - a `[profile.release]` that keeps symbols (no `strip = true` or `"symbols"`);
@@ -385,8 +385,6 @@ Merged mode needs:
 The workflows of both setups above. The judged instruction counts are configured under [`[functions.icount]`](regression_policy.md#functions-instructions), and timing stays listed under `[functions.timing]` with `judged = false`, as the default policy writes it, so it shows next to the counts.
 
 ### ARM64 runners
-
-> **Warning: ARM64 support is highly experimental**, see [ARM64 Linux](callgrind.md#arm64-linux). Use x86_64 for counts you rely on.
 
 The workflows above run on x86_64 (`ubuntu-26.04`), where Ubuntu's Valgrind package counts correctly. Merged mode also runs on ARM64 Linux runners, with these changes to every job that runs the benchmark (the same-repository job, and both the `upload` and `report` jobs of the fork setup):
 

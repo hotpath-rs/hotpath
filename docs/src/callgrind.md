@@ -1,18 +1,68 @@
-# Deterministic instruction counts with Callgrind
+# Instruction count profiling with Callgrind
 
-Wall-clock benchmarks are noisy, especially in GitHub Actions CI. CPU frequency scaling, scheduling, and shared runners can introduce significant variance, making small performance regressions difficult to detect. In [100 runs of an unchanged benchmark on GitHub Actions](/blog/rust-performance-benchmarking#why-benchmarks-are-noisy-on-github-actions-runners), wall-clock time varied almost 3x, while instruction counts varied by about 0.13%.
+`hotpath-rs` can report how many instructions each measured function executed, using [Valgrind's Callgrind](https://valgrind.org/docs/manual/cl-manual.html). For a deterministic workload the counts repeat almost exactly from run to run, so small changes stay visible where wall-clock timing is lost in noise. Use them to [optimize code locally](#local-performance-optimization) and to [catch regressions in CI](#hotpath-cloud-ci): in [100 runs of an unchanged benchmark on GitHub Actions](/blog/rust-performance-benchmarking#why-benchmarks-are-noisy-on-github-actions-runners), wall-clock time varied almost 3x, while instruction counts varied by about 0.13%.
 
-`hotpath-rs` can count executed instructions instead of measuring elapsed time, using [Valgrind's Callgrind](https://valgrind.org/docs/manual/cl-manual.html).
+Instruction counts measure the userspace instructions the program executed, not CPU cycles, memory latency, kernel work or time spent waiting on I/O or locks. They complement timing and [allocation profiling](memory_profiling.md): fewer instructions usually means less work, but not necessarily a proportionally faster program.
 
-Instruction counts are highly reproducible for deterministic workloads, making them useful for detecting performance regressions in CI. They don't require hardware performance counters, so they work on standard GitHub-hosted runners. Instruction counts are not a direct replacement for timings, although for most CPU-bound workloads the two are closely correlated. 
+**Platform support:** x86_64 and ARM64 Linux, and Apple Silicon macOS through an ARM64 Linux container. On other platforms the feature compiles and falls back to the standard timing report.
 
-**Platform support:** x86_64 and aarch64 Linux. On other platforms, the feature compiles but falls back to the standard timing report. Instruction counts are comparable only within one architecture: the same code executes a different number of instructions on x86_64 and aarch64.
+## Installing Valgrind
 
-ARM64 support is highly experimental and needs a patched Valgrind, see [ARM64 Linux](#arm64-linux).
+### x86_64 Linux
+
+Install your distribution's package. Pin its version where you compare counts over time, for example on Ubuntu 26.04 (the `ubuntu-26.04` GitHub runner):
+
+```bash
+sudo apt-get install -y valgrind=1:3.26.0-0ubuntu1
+```
+
+### ARM64 Linux
+
+ARM64 needs the patched Valgrind build from [hotpath-rs/valgrind](https://github.com/hotpath-rs/valgrind), maintained by the hotpath-rs project: upstream Valgrind attributes inclusive counts incorrectly on ARM64 ([details](https://github.com/hotpath-rs/valgrind/blob/VALGRIND_3_28_0_HOTPATH_RS_2/README.hotpath)). Install it to `/opt/valgrind`:
+
+```bash
+sudo apt-get install -y zstd
+curl -fsSL https://github.com/hotpath-rs/valgrind/releases/download/VALGRIND_3_28_0_HOTPATH_RS_2/valgrind-3.28.0.hotpath-rs-2-linux-arm64.tar.zst \
+  | sudo tar --zstd -xf - -C /opt
+export PATH=/opt/valgrind/bin:$PATH
+```
+
+In GitHub Actions, use [hotpath-rs/setup-valgrind](https://github.com/hotpath-rs/setup-valgrind) instead, as shown in [ARM64 runners](./ci_integration.md#arm64-runners). ARM64 needs hotpath `0.31.0` or newer.
+
+> **Note:** ARM64 support is experimental. We use the patched build ourselves and keep improving it; if you notice counts that look wrong or inconsistent, please [open an issue](https://github.com/hotpath-rs/hotpath/issues).
+
+### Running locally on macOS
+
+Valgrind does not run on macOS, so run the program in an ARM64 Linux container (Docker Desktop, OrbStack or similar) with the patched build. Use an ARM64 image: an x86_64 (`linux/amd64`) image runs under binary translation, which on an Apple M2 Pro made the same Callgrind runs 2.7 to 9 times slower.
+
+`Dockerfile.callgrind`
+```dockerfile
+FROM rust:1.99.0-trixie
+RUN apt-get update && apt-get install -y zstd && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL https://github.com/hotpath-rs/valgrind/releases/download/VALGRIND_3_28_0_HOTPATH_RS_2/valgrind-3.28.0.hotpath-rs-2-linux-arm64.tar.zst \
+    | tar --zstd -xf - -C /opt
+ENV PATH=/opt/valgrind/bin:$PATH
+ENV CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER="valgrind -q --tool=callgrind --instr-atstart=no"
+```
+
+Build the image once, then run the program from the project directory:
+
+```bash
+docker build --platform linux/arm64 -t hotpath-callgrind - < Dockerfile.callgrind
+
+docker run --rm --platform linux/arm64 \
+  -v "$PWD":/project -w /project \
+  -v hotpath-cargo-registry:/usr/local/cargo/registry \
+  -e CARGO_TARGET_DIR=target/linux-arm64 \
+  hotpath-callgrind \
+  cargo run --release --features=hotpath-callgrind
+```
+
+`CARGO_TARGET_DIR` keeps the Linux build apart from the macOS one, and the named volume caches downloaded crates. The image pins the Rust toolchain, since counts are comparable only between runs with the same one; bump it deliberately, in step with CI.
 
 ## Running under Callgrind
 
-Install Valgrind for the machine's architecture, as described below, then enable the `hotpath-callgrind` feature:
+This assumes the program is already instrumented with hotpath, see [Getting Started](docs.md#manual-installation). Enable the `hotpath-callgrind` feature:
 
 `Cargo.toml`
 ```toml
@@ -22,36 +72,16 @@ hotpath-alloc = ["hotpath", "hotpath/hotpath-alloc"]
 hotpath-callgrind = ["hotpath", "hotpath/hotpath-callgrind"]
 ```
 
-and run the program under Callgrind, for example through Cargo's target runner:
+and run the program under Callgrind through Cargo's target runner:
 
 ```bash
-CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="valgrind -q --tool=callgrind" \
+CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="valgrind -q --tool=callgrind --instr-atstart=no" \
   cargo run --release --features=hotpath-callgrind
 ```
 
-On aarch64 Linux, the variable is `CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER`.
+On ARM64 Linux, the variable is `CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER`. Callgrind can slow program execution by tens of times, so use a reasonably sized workload. The same build run natively prints the usual timing report.
 
-### x86_64 Linux
-
-Ubuntu's own Valgrind package counts correctly; pin its version so counts stay comparable between runs, for example `sudo apt-get install -y valgrind=1:3.26.0-0ubuntu1` on Ubuntu 26.04 (the `ubuntu-26.04` GitHub runner).
-
-### ARM64 Linux
-
-> **Warning: ARM64 support is highly experimental.** Instruction counts on ARM64 come from hotpath's own Valgrind fork, a proof of concept that is likely to return invalid results. Treat ARM64 counts as an experiment, not as a basis for decisions, and run Callgrind on x86_64 Linux for counts you rely on.
-
-Because of a bug, Valgrind counts instructions incorrectly on ARM64. Use the patched build from [hotpath-rs/valgrind](https://github.com/hotpath-rs/valgrind/releases), an unofficial fork not affiliated with the Valgrind project, until the fix is upstream. In GitHub Actions, [hotpath-rs/setup-valgrind](https://github.com/hotpath-rs/setup-valgrind) installs it; pin the action and the version:
-
-```yaml
-    runs-on: ubuntu-26.04-arm
-    steps:
-      - uses: hotpath-rs/setup-valgrind@v1.1.0
-        with:
-          version: 3.28.0.hotpath-rs-2
-```
-
-hotpath.rs accepts ARM64 instruction counts only from the fork's builds (a `functions_icount.tool` such as `callgrind-3.28.0.hotpath-rs-2`) and refuses others at upload. ARM64 support needs hotpath `0.31.0` or newer. [CI integration](./ci_integration.md#arm64-runners) has the full workflow changes for ARM64 runners.
-
-Callgrind slows execution down by tens of times or more, so under Valgrind hotpath reports no timing. The `icount` (instruction count) report replaces the timing report:
+Under Callgrind, the `icount` (instruction count) report replaces the timing report:
 
 ```
 icount - Inclusive instructions executed per function (Callgrind Ir).
@@ -67,28 +97,30 @@ Total: 39,730,412
 +------------------------------+-------+-----------+------------+---------+
 ```
 
-In the JSON report it is the `functions_icount` section; select it with `HOTPATH_REPORT=functions-icount` and judge it in a [policy file](./regression_policy.md) under `[functions.icount]`.
+In the JSON report this is the `functions_icount` section; select it with `HOTPATH_REPORT=functions-icount` and judge it in a [policy file](./regression_policy.md) under `[functions.icount]`. Callgrind writes `callgrind.out.<pid>` files to the working directory; if you pass a custom `--callgrind-out-file`, set `HOTPATH_CALLGRIND_OUT_FILE` to the same value. Do not pass `--collect-atstart=no` or `--toggle-collect`: hotpath manages collection itself.
 
-The same build run natively prints the usual timing report, so one binary serves both runs. Under Valgrind durations are not measured at all (every time sampling rate is forced to `0.0`), so even an explicit `HOTPATH_REPORT=functions-timing` contains no timings. To get timing and instruction counts in one report, merge a native run's report into the Callgrind run's, as described [below](#timing-and-instruction-counts-in-one-report).
+## Local performance optimization
 
-Callgrind writes its counts to `callgrind.out.<pid>` files in the working directory. If you pass a custom `--callgrind-out-file`, set `HOTPATH_CALLGRIND_OUT_FILE` to the same value (`%p` and `%q{VAR}` are expanded like Valgrind does).
+Nanosecond-scale performance improvements can be difficult to detect reliably with wall-clock timing. Instruction counts provide a more reproducible metric, making them particularly useful for optimizing small, fast functions and measuring incremental changes in computational work.
 
-## Callgrind options
+## What is counted
 
-Callgrind has two separate switches, and two similarly named options set where they start:
+- **Scope**: only what runs between guard creation and drop, on application threads. Program startup, report building and hotpath's background threads are excluded.
+- **Inclusive**: a function's count includes the functions it calls, like timing totals, so nested measured functions make `% Total` add up to more than 100%. A recursive function's `Total` counts the same instructions once per nesting level and can exceed the program total.
+- **Async functions** count the instructions executed while their body is polled. Work in tasks spawned with `tokio::spawn` is not part of the caller's count.
+- **Unsupported instrumentation**: instruction counts are not reported for `measure_block!` blocks and synchronous functions annotated with `#[track_caller]`.
 
-- **Instrumentation** (`--instr-atstart`, default `yes`) decides whether Callgrind simulates the program at all. It is what makes Callgrind slow. hotpath turns it on at guard creation and off at guard drop.
-- **Collection** (`--collect-atstart`, default `yes`) is a per-thread flag that decides whether a thread's instructions are added to the counts while instrumentation is on. Whenever instrumentation is switched on or off, Callgrind resets every thread's flag to the `--collect-atstart` value.
-
-hotpath counts only what runs between guard creation and drop. At guard creation it discards everything counted so far (program startup, dynamic loading, guard setup). At guard drop it writes its dump and stops instrumenting, so report building and uploading are not counted either.
-
-**`--instr-atstart=no` is optional and recommended.** It changes speed, not counts: the program runs uninstrumented, much faster than under full simulation, until the guard turns instrumentation on. Without it, Callgrind simulates startup in full and hotpath discards those counts at guard creation, so both runs report the same numbers. The CI examples in these docs pass it.
-
-**Do not pass `--collect-atstart=no` or `--toggle-collect`.** hotpath relies on application threads collecting by default, and turns collection off only for its own background threads by flipping their flag once per session. With `--collect-atstart=no`, application threads never collect, so measured functions get no instructions, and the flip turns hotpath's background threads on instead, leaving a total made of profiler overhead. `--toggle-collect=<function>` flips the same per-thread flags on entry to and exit from matching functions, which breaks the counts in the same way.
+Counts are reproducible for deterministic workloads, closely but not guaranteed identical. Randomized hashing (`HashMap` with the default `RandomState`), concurrent workloads and allocator state can move them slightly between runs. Valgrind runs threads one at a time, so counts from multi-threaded code may not reflect native scheduling.
 
 ## Timing and instruction counts in one report
 
-A Callgrind run has no timing, and a native run has no instruction counts. **Merged** mode (native timing + Callgrind instruction counts in one report) runs the same build twice and combines the two: run it natively with a JSON report first, then under Callgrind with `HOTPATH_MERGE_REPORT` naming that report:
+Under Callgrind hotpath measures no timing, and a native run has no instruction counts. **Merged** mode runs the same build twice and combines the two: natively with a JSON report first, then under Callgrind with `HOTPATH_MERGE_REPORT` naming that report. It also needs the `hotpath-cloud` feature:
+
+`Cargo.toml`
+```toml
+[features]
+hotpath-cloud = ["hotpath", "hotpath/hotpath-cloud"]
+```
 
 ```bash
 cargo build --release --example my_benchmark --features hotpath-alloc,hotpath-cloud,hotpath-callgrind
@@ -102,38 +134,20 @@ HOTPATH_OUTPUT_FORMAT=json HOTPATH_OUTPUT_PATH=merged.json \
   target/release/examples/my_benchmark
 ```
 
-`merged.json` is the native report with the Callgrind run's instruction counts added, and `meta.run` set to `"merged"`:
+`merged.json` is the native report (timing, allocations and every other section) with the Callgrind run's instruction counts added, and `meta.run` set to `"merged"`. Both runs must do the same work: the same binary, arguments, environment, inputs and working directory, with fixed inputs and seeds.
 
-- **Native sections**: timing, allocations, threads, channels, locks and every other section come from the native run. Both runs measure allocations; the native run's are kept.
-- **Instruction counts** come from the Callgrind run, with its own call counts, which can differ slightly from the timing section's for a workload that is not deterministic.
-- **Elapsed time** is the native run's on the timing and allocation sections, and never shown for the instruction counts, which were measured under Valgrind.
-
-Merging needs the `hotpath-callgrind` and `hotpath-cloud` features (`hotpath` `0.30.0` or newer). The Callgrind run refuses a native report that does not belong to it: a different `hotpath` version, benchmark, `rustc`, OS, working directory, git commit or branch, policy file or CI run, a report that is not from a native run, or one without timing (a sampling rate of `0`). It also refuses when it did not count any instructions itself. A refused merge prints `merge failed: ...` with the reason and exits with status 1, whatever `HOTPATH_UPLOAD` says; it writes no report, uploads nothing and leaves an existing output file untouched. A program that panics skips the merge.
-
-Both runs must do the same work: the same binary, arguments, environment, inputs and working directory, a fixed workload (fixed inputs and seeds, no network), and nothing the first run leaves behind (a database it fills, files it creates) changing the second.
-
-In [hotpath-cloud](#hotpath-cloud-ci), merged mode is the recommended way to benchmark in CI.
-
-## What is counted
-
-- **Inclusive**: a function's count includes instructions executed by functions it calls, like timing totals. Recursive invocations contribute to their enclosing calls, so the `Total` of a recursive function, which sums inclusive counts across all its invocations, counts the same instructions multiple times.
-- **Async functions** count the instructions executed while their body is polled. Work in tasks spawned with `tokio::spawn` runs elsewhere and is not part of the caller's count.
-- **Calls** come from hotpath's own counters, `Avg` is total divided by calls.
-- `% Total` is relative to all instructions the program executed between guard creation and drop. hotpath's background threads (collectors and samplers) are excluded, so the total counts the instructions of application threads, including the instrumentation overhead executed on them.
-- `measure_block!` blocks are not counted, nor are measured functions that a `macro_rules!` generates from one source position (a warning names them), nor sync `#[track_caller]` functions (counting them would break `Location::caller()`).
-
-Counts are reproducible for deterministic workloads, closely but not guaranteed identical. Randomized hashing (`HashMap` with the default `RandomState`) and concurrent workloads can produce different counts between runs. Valgrind serializes thread execution, so counts from multi-threaded code may not represent native scheduling behavior. hotpath's background threads are excluded from the counts, but they still share the allocator with the measured code, so allocator state can move the counts of allocation-heavy functions slightly between runs.
+Merging needs `hotpath` `0.30.0` or newer. If the native report comes from a different build, checkout, benchmark or CI run, or has no timing, the Callgrind run prints `merge failed: ...` with the reason, exits with status 1 and writes no report.
 
 ## Comparing runs
 
-Counts depend on the Valgrind version, the Rust toolchain and the target, so compare counts produced by the same three. The JSON report records the Valgrind build in the section's `tool` field (e.g. `callgrind-3.26.0`, or `callgrind-3.28.0.hotpath-rs-2` for the patched ARM64 build) and the toolchain and OS in `meta`. When two reports differ in any of them, hotpath.rs still compares them: differences are reported and regressions are still calculated, but they cannot fail the pull request check, since they may come from the environment rather than the code. The comment carries the alert `functions_icount: environment mismatch (<reason>); potential regressions won't be judged for this run`. Pin all three in CI, as the [CI integration](./ci_integration.md#profiling-modes) workflows do. x86_64 and ARM64 counts are never comparable: a benchmark moved between architectures is compared with its old baseline under that alert until the default branch uploads a new one. Pin the rest of the runtime environment and dependencies too: libc versions, compiler flags and CPU-specific code paths can all change counts. Counts may differ between local and CI environments, even for the same commit.
+Counts depend on the Valgrind version, the Rust toolchain and the target, so compare counts produced by the same three, and pin them in CI. x86_64 and ARM64 counts are never comparable, and local counts may differ from CI's even for the same commit. The JSON report records the Valgrind build in the section's `tool` field (e.g. `callgrind-3.26.0` or `callgrind-3.28.0.hotpath-rs-2`) and the toolchain and OS in `meta`.
+
+When two reports differ in any of them, hotpath.rs still compares them, but their regressions cannot fail the pull request check. The comment carries the alert `functions_icount: environment mismatch (<reason>); potential regressions won't be judged for this run`. A benchmark moved between architectures is compared with its old baseline under that alert until the default branch uploads a new one.
 
 ## hotpath-cloud CI
 
-Reproducible counts let [hotpath-cloud](cloud_docs.md) judge changes in CPU work on shared GitHub runners, where timing is too noisy to judge small changes. A higher count means more work, which usually but not always means slower code. The recommended setup is [merged mode](#timing-and-instruction-counts-in-one-report): build the benchmark with `hotpath-alloc,hotpath-cloud,hotpath-callgrind`, run it natively, then under Callgrind in a pinned environment, which uploads one merged report. Its instruction counts and allocations are judged under `[functions.icount]` and `[functions.alloc]` of the [policy file](./regression_policy.md#functions-instructions), and its native timing is shown next to them. [CI integration](./ci_integration.md#profiling-modes) has the workflows; the [AI setup](./cloud_docs.md#ai-setup-recommended) picks merged mode for suitable new benchmarks on its own.
+[hotpath-cloud](cloud_docs.md) judges instruction counts on shared GitHub runners, where timing is too noisy to judge small changes. The recommended setup is [merged mode](#timing-and-instruction-counts-in-one-report) in a pinned environment: its instruction counts and allocations are judged under `[functions.icount]` and `[functions.alloc]` of the [policy file](./regression_policy.md#functions-instructions), and its native timing is shown next to them. [CI integration](./ci_integration.md#profiling-modes) has the workflows, including [ARM64 runners](./ci_integration.md#arm64-runners); hotpath.rs accepts ARM64 instruction counts only from the patched Valgrind build. The [AI setup](./cloud_docs.md#ai-setup-recommended) picks merged mode for suitable new benchmarks on its own.
 
 ## Build requirements
 
-Attribution reads function symbols from Callgrind's output, so the binary must keep its symbol table: release builds work by default, but not with `strip = "symbols"` (or `strip = true`) in the profile.
-
-Under the `hotpath-callgrind` feature, every `#[hotpath::measure]` body runs inside a small `#[inline(never)]` marker function that Callgrind attributes the instructions to. In native runs of the same build that costs one extra call per measured invocation.
+hotpath reads function symbols from Callgrind's output, so the binary must keep its symbol table: release builds work by default, but not with `strip = "symbols"` (or `strip = true`) in the profile.
