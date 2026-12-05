@@ -37,7 +37,7 @@ Valgrind does not run on macOS, so run the program in an ARM64 Linux container (
 
 `Dockerfile.callgrind`
 ```dockerfile
-FROM rust:1-trixie
+FROM rust:1.99.0-trixie
 RUN apt-get update && apt-get install -y zstd && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL https://github.com/hotpath-rs/valgrind/releases/download/VALGRIND_3_28_0_HOTPATH_RS_2/valgrind-3.28.0.hotpath-rs-2-linux-arm64.tar.zst \
     | tar --zstd -xf - -C /opt
@@ -58,11 +58,11 @@ docker run --rm --platform linux/arm64 \
   cargo run --release --features=hotpath-callgrind
 ```
 
-`CARGO_TARGET_DIR` keeps the Linux build apart from the macOS one, and the named volume caches downloaded crates.
+`CARGO_TARGET_DIR` keeps the Linux build apart from the macOS one, and the named volume caches downloaded crates. The image pins the Rust toolchain, since counts are comparable only between runs with the same one; bump it deliberately, in step with CI.
 
 ## Running under Callgrind
 
-Enable the `hotpath-callgrind` feature:
+This assumes the program is already instrumented with hotpath, see [Getting Started](docs.md#manual-installation). Enable the `hotpath-callgrind` feature:
 
 `Cargo.toml`
 ```toml
@@ -79,7 +79,7 @@ CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="valgrind -q --tool=callgrind --ins
   cargo run --release --features=hotpath-callgrind
 ```
 
-On ARM64 Linux, the variable is `CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER`. The same build run natively prints the usual timing report.
+On ARM64 Linux, the variable is `CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER`. Callgrind can slow program execution by tens of times, so use a reasonably sized workload. The same build run natively prints the usual timing report.
 
 Under Callgrind, the `icount` (instruction count) report replaces the timing report:
 
@@ -108,15 +108,19 @@ Nanosecond-scale performance improvements can be difficult to detect reliably wi
 - **Scope**: only what runs between guard creation and drop, on application threads. Program startup, report building and hotpath's background threads are excluded.
 - **Inclusive**: a function's count includes the functions it calls, like timing totals, so nested measured functions make `% Total` add up to more than 100%. A recursive function's `Total` counts the same instructions once per nesting level and can exceed the program total.
 - **Async functions** count the instructions executed while their body is polled. Work in tasks spawned with `tokio::spawn` is not part of the caller's count.
-- **`Avg`** is `Total` divided by calls, shown to two decimals below 1,000.
-- **Instrumentation**: each measured body runs inside a small non-inlined marker function, once per call (per poll for async functions). Its few instructions are part of each count, and it can change how the compiler optimizes the body. For very small functions, compare builds instrumented the same way rather than reading the count as the cost of uninstrumented code. Natively, the marker costs one extra call.
-- **Not counted**: `measure_block!` blocks, measured functions a `macro_rules!` generates from one source position (a warning names them), and sync `#[track_caller]` functions.
+- **Unsupported instrumentation**: instruction counts are not reported for `measure_block!` blocks and synchronous functions annotated with `#[track_caller]`.
 
 Counts are reproducible for deterministic workloads, closely but not guaranteed identical. Randomized hashing (`HashMap` with the default `RandomState`), concurrent workloads and allocator state can move them slightly between runs. Valgrind runs threads one at a time, so counts from multi-threaded code may not reflect native scheduling.
 
 ## Timing and instruction counts in one report
 
-Under Callgrind hotpath measures no timing, and a native run has no instruction counts. **Merged** mode runs the same build twice and combines the two: natively with a JSON report first, then under Callgrind with `HOTPATH_MERGE_REPORT` naming that report:
+Under Callgrind hotpath measures no timing, and a native run has no instruction counts. **Merged** mode runs the same build twice and combines the two: natively with a JSON report first, then under Callgrind with `HOTPATH_MERGE_REPORT` naming that report. It also needs the `hotpath-cloud` feature:
+
+`Cargo.toml`
+```toml
+[features]
+hotpath-cloud = ["hotpath", "hotpath/hotpath-cloud"]
+```
 
 ```bash
 cargo build --release --example my_benchmark --features hotpath-alloc,hotpath-cloud,hotpath-callgrind
@@ -130,9 +134,9 @@ HOTPATH_OUTPUT_FORMAT=json HOTPATH_OUTPUT_PATH=merged.json \
   target/release/examples/my_benchmark
 ```
 
-`merged.json` is the native report (timing, allocations and every other section) with the Callgrind run's instruction counts added, and `meta.run` set to `"merged"`. Both runs must do the same work: the same binary, arguments, environment, inputs and working directory, with fixed inputs and seeds, and nothing the first run leaves behind changing the second.
+`merged.json` is the native report (timing, allocations and every other section) with the Callgrind run's instruction counts added, and `meta.run` set to `"merged"`. Both runs must do the same work: the same binary, arguments, environment, inputs and working directory, with fixed inputs and seeds.
 
-Merging needs the `hotpath-callgrind` and `hotpath-cloud` features (`hotpath` `0.30.0` or newer). If the native report comes from a different build, checkout, benchmark or CI run, or has no timing, the Callgrind run prints `merge failed: ...` with the reason, exits with status 1 and writes no report.
+Merging needs `hotpath` `0.30.0` or newer. If the native report comes from a different build, checkout, benchmark or CI run, or has no timing, the Callgrind run prints `merge failed: ...` with the reason, exits with status 1 and writes no report.
 
 ## Comparing runs
 
