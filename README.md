@@ -58,6 +58,7 @@ https://github.com/user-attachments/assets/2e890417-2b43-4b1b-8657-a5ef3b458153
 ## Features
 
 - **Time, CPU & memory profiling** - identify expensive functions, allocation hotspots, and investigate memory leaks.
+- **Instruction counts** - reproducible per-function instruction counts with Callgrind, for local optimization and CI regression checks.
 - **Async observability** - futures, channels and streams.
 - **I/O monitoring** - bytes, throughput, latency of any sync or async IO stream like files, TCP, or compression.
 - **SQL query profiling** - query performance metrics for sqlx, SeaORM, Diesel and Toasty.
@@ -204,6 +205,7 @@ Read the [complete guide to profiling Rust applications](https://hotpath.rs/blog
 - [Wall-clock time](https://hotpath.rs/functions) - measure execution time of functions and code blocks
 - [Memory profiling](https://hotpath.rs/memory_profiling) - track allocations per function and thread, and process RSS
 - [CPU profiling](https://hotpath.rs/cpu_profiling) - attribute CPU samples to instrumented functions
+- [Instruction counts](https://hotpath.rs/callgrind) - reproducible per-function instruction counts with Callgrind, locally or in CI
 - [Threads](https://hotpath.rs/threads) - monitor threads usage
 - [Async Data Flow](https://hotpath.rs/data_flow) - monitor channels, streams, and futures
 - [Locks](https://hotpath.rs/locks) - track Mutex and RwLock wait and hold times
