@@ -9,7 +9,7 @@
 - [Wall-clock time](./functions.md)
 - [Memory profiling](./memory_profiling.md)
 - [CPU profiling](./cpu_profiling.md)
-- [Callgrind instructions](./callgrind.md)
+- [Instruction counts](./callgrind.md)
 - [Criterion benchmarks](./criterion.md)
 - [Threads](./threads.md)
 - [Async Data Flow](./data_flow.md)
