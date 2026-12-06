@@ -1,4 +1,4 @@
-# Deterministic instruction count profiling with Callgrind
+# Deterministic CPU instruction count profiling with Callgrind
 
 `hotpath-rs` can report how many instructions each measured function executed, using [Valgrind's Callgrind](https://valgrind.org/docs/manual/cl-manual.html). For a deterministic workload the counts repeat almost exactly from run to run, so small changes stay visible where wall-clock timing is lost in noise. Use them to [optimize code locally](#local-performance-optimization) and to [catch regressions in CI](#hotpath-cloud-ci): in [100 runs of an unchanged benchmark on GitHub Actions](/blog/rust-performance-benchmarking#why-benchmarks-are-noisy-on-github-actions-runners), wall-clock time varied almost 3x, while instruction counts varied by about 0.13%.
 

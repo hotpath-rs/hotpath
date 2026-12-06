@@ -153,7 +153,7 @@ Explore the docs for customization options and advanced profiling features.
 - [Wall-clock time](./functions.html) - measure execution time of functions and code blocks
 - [Memory profiling](./memory_profiling.html) - track allocations per function and thread, and process RSS
 - [CPU profiling](./cpu_profiling.html) - attribute CPU samples to instrumented functions
-- [Instruction counts](./callgrind.html) - reproducible per-function instruction counts with Callgrind, locally or in CI
+- [Callgrind instructions](./callgrind.html) - reproducible per-function instruction counts with Callgrind, locally or in CI
 - [Threads](./threads.html) - monitor threads usage
 - [Async Data Flow](./data_flow.html) - monitor channels, streams, and futures
 - [Locks](./locks.html) - track Mutex and RwLock wait and hold times

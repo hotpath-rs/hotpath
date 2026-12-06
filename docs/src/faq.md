@@ -17,7 +17,7 @@ For very hot code paths, you can lower the cost further with [time sampling](pro
 - [Functions](functions.md) - execution time, call counts and percentiles of sync and async functions.
 - [Memory](memory_profiling.md) - heap allocations per function and per thread, and process RSS.
 - [CPU usage](cpu_profiling.md) - sampling-based CPU profiling powered by samply.
-- [Instruction counts](callgrind.md) - per-function instruction counts with Valgrind's Callgrind, highly repeatable for deterministic workloads, for optimizing small functions locally and low-noise regression checks in CI.
+- [Callgrind instructions](callgrind.md) - per-function instruction counts with Valgrind's Callgrind, highly repeatable for deterministic workloads, for optimizing small functions locally and low-noise regression checks in CI.
 - [Threads](threads.md) - per-thread CPU usage and memory statistics.
 - [Async data flow](data_flow.md) - channel throughput and queue depth, streams, and futures.
 - [Locks](locks.md) - wait and hold times of mutexes and read-write locks.
