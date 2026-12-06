@@ -139,9 +139,6 @@ name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
-dependencies = [
- "serde_core",
-]
 
 [[package]]
 name = "displaydoc"
@@ -248,7 +245,7 @@ dependencies = [
 
 [[package]]
 name = "hotpath"
-version = "0.33.0"
+version = "0.33.2"
 dependencies = [
  "arc-swap",
  "cfg-if",
@@ -264,18 +261,17 @@ dependencies = [
  "regex-lite",
  "serde",
  "serde_json",
- "time",
  "tiny_http",
  "ureq",
 ]
 
 [[package]]
 name = "hotpath-drain"
-version = "0.33.0"
+version = "0.33.2"
 
 [[package]]
 name = "hotpath-macros"
-version = "0.33.0"
+version = "0.33.2"
 dependencies = [
  "proc-macro2",
  "quote",

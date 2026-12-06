@@ -19,7 +19,7 @@ path = "bin/hotpath-samply/main.rs"
 
 [features]
 default = ["threads"]
-json = ["dep:serde", "dep:serde_json", "dep:time", "time/serde-well-known"]
+json = ["dep:serde", "dep:serde_json"]
 hotpath = [
   "hotpath-macros/hotpath",
   "dep:hotpath-drain",

@@ -16,7 +16,7 @@ path = "bin/hotpath-samply-meta/main.rs"
 [features]
 default = ["threads"]
 # JSON report types (`hotpath_meta::json`) + formatting helpers, usable without profiling
-json = ["dep:serde", "dep:serde_json", "dep:time", "time/serde-well-known"]
+json = ["dep:serde", "dep:serde_json"]
 hotpath-meta = [
   "hotpath-macros-meta/hotpath-meta",
   "dep:hotpath-drain-meta",

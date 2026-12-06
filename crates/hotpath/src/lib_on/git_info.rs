@@ -7,8 +7,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use time::format_description::well_known::Rfc3339;
-use time::{OffsetDateTime, UtcOffset};
+
+use crate::json::UtcTimestamp;
 
 pub(crate) fn read_git_info_at(root: &Path) -> Option<crate::json::JsonGitInfo> {
     let git_dir = resolve_git_dir(root)?;
@@ -37,11 +37,11 @@ pub(crate) fn read_git_info_at(root: &Path) -> Option<crate::json::JsonGitInfo> 
 /// Committer (not author) timestamp of `sha`, in UTC. `None` when git is
 /// missing, refuses the repository (e.g. `safe.directory`), lacks the object
 /// or prints something unparsable - the report is written without it.
-fn committed_at(root: &Path, sha: &str) -> Option<OffsetDateTime> {
+fn committed_at(root: &Path, sha: &str) -> Option<UtcTimestamp> {
     let output = Command::new("git")
         .arg("-C")
         .arg(root)
-        .args(["show", "--no-patch", "--no-show-signature", "--format=%cI"])
+        .args(["show", "--no-patch", "--no-show-signature", "--format=%ct"])
         .arg(sha)
         .stdin(Stdio::null())
         .stderr(Stdio::null())
@@ -51,8 +51,7 @@ fn committed_at(root: &Path, sha: &str) -> Option<OffsetDateTime> {
         return None;
     }
     let stdout = std::str::from_utf8(&output.stdout).ok()?;
-    let committed = OffsetDateTime::parse(stdout.trim(), &Rfc3339).ok()?;
-    Some(committed.to_offset(UtcOffset::UTC))
+    UtcTimestamp::from_unix_seconds(stdout.trim().parse().ok()?)
 }
 
 /// "owner/name" from the `origin` remote's URL, for both the SSH
@@ -218,7 +217,6 @@ pub(crate) mod test_repo {
 mod tests {
     use crate::lib_on::git_info::test_repo::{commit, git, temp_repo};
     use crate::lib_on::git_info::{owner_name, read_git_info_at};
-    use time::macros::datetime;
 
     const SHA: &str = "4c36978500000000000000000000000000000000";
 
@@ -289,15 +287,19 @@ mod tests {
         let info = read_git_info_at(&root).unwrap();
         assert_eq!(info.sha, second);
         assert_eq!(info.r#ref.as_deref(), Some("refs/heads/main"));
-        assert_eq!(info.committed_at, Some(datetime!(2026-11-16 09:00:00 UTC)));
+        assert_eq!(
+            info.committed_at,
+            Some("2026-11-16T09:00:00Z".parse().unwrap())
+        );
 
         git(&root, &["checkout", "-q", "--detach", &first], &[]);
         let info = read_git_info_at(&root).unwrap();
         assert_eq!(info.sha, first);
         assert_eq!(info.r#ref, None);
-        let committed_at = info.committed_at.unwrap();
-        assert_eq!(committed_at, datetime!(2026-11-15 14:30:00 UTC));
-        assert!(committed_at.offset().is_utc());
+        assert_eq!(
+            info.committed_at,
+            Some("2026-11-15T14:30:00Z".parse().unwrap())
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 

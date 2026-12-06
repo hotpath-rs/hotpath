@@ -5,7 +5,6 @@
 //! the checkout, which the server judges the report under.
 
 use std::path::{Component, Path, PathBuf};
-use time::OffsetDateTime;
 
 use crate::json::policy_file::find_git_root;
 
@@ -69,7 +68,7 @@ pub(crate) fn build_meta(
     crate::json::JsonMeta {
         rustc: env!("HOTPATH_RUSTC_VERSION").to_string(),
         os: format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH),
-        created_at: now_whole_seconds(),
+        created_at: crate::json::UtcTimestamp::now(),
         source_root,
         git,
         ci,
@@ -280,18 +279,11 @@ fn resolve_checkout_at(cwd: &Path, anchor: Option<SourceAnchor>) -> Option<Resol
     })
 }
 
-/// Whole seconds, so the wire value is `2026-08-27T10:15:42Z`.
-fn now_whole_seconds() -> OffsetDateTime {
-    let now = OffsetDateTime::now_utc();
-    now.replace_nanosecond(0).unwrap_or(now)
-}
-
 #[cfg(test)]
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use crate::lib_on::report_meta::{now_whole_seconds, resolve_checkout_at, SourceAnchor};
-    use time::format_description::well_known::Rfc3339;
+    use crate::lib_on::report_meta::{resolve_checkout_at, SourceAnchor};
 
     /// A checkout under the temp dir with `.git` and empty `files`.
     fn checkout(name: &str, files: &[&str]) -> PathBuf {
@@ -367,14 +359,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    #[test]
-    fn created_at_is_utc_whole_seconds() {
-        let now = now_whole_seconds();
-        assert!(now.offset().is_utc());
-        let wire = now.format(&Rfc3339).unwrap();
-        assert!(wire.ends_with('Z') && !wire.contains('.'), "{wire}");
-    }
-
     #[cfg(feature = "hotpath-cloud")]
     mod cloud {
         use crate::json::{
@@ -383,13 +367,12 @@ mod tests {
         use crate::lib_on::ci_info::CiContext;
         use crate::lib_on::git_info::test_repo::{commit, git, temp_repo};
         use crate::lib_on::report_meta::{merge_git_info, report_git_info, repository_root};
-        use time::macros::datetime;
 
         const LOCAL_SHA: &str = "1111111111111111111111111111111111111111";
         const CI_SHA: &str = "2222222222222222222222222222222222222222";
         const BASE_SHA: &str = "3333333333333333333333333333333333333333";
         const HEAD_SHA: &str = "4444444444444444444444444444444444444444";
-        const COMMITTED_AT: time::OffsetDateTime = datetime!(2026-11-15 14:30:00 UTC);
+        const COMMITTED_AT: &str = "2026-11-15T14:30:00Z";
 
         fn detached_local(sha: &str) -> JsonGitInfo {
             JsonGitInfo {
@@ -397,7 +380,7 @@ mod tests {
                 r#ref: None,
                 base_sha: None,
                 repository: Some("hotpath-rs/hotpath".to_string()),
-                committed_at: Some(COMMITTED_AT),
+                committed_at: Some(COMMITTED_AT.parse().unwrap()),
             }
         }
 
@@ -451,7 +434,7 @@ mod tests {
             assert_eq!(git.r#ref, None);
             assert_eq!(git.base_sha.as_deref(), Some(BASE_SHA));
             // The timestamp was read for the checked-out sha, which won.
-            assert_eq!(git.committed_at, Some(COMMITTED_AT));
+            assert_eq!(git.committed_at, Some(COMMITTED_AT.parse().unwrap()));
         }
 
         /// A job that checked out the base commit is measuring the base, so it
@@ -529,7 +512,7 @@ mod tests {
             let git = report_git_info(git_root.as_deref(), Some(&pull_request_ci(CI_SHA)))
                 .expect("git info");
             assert_eq!(git.sha, head);
-            assert_eq!(git.committed_at, Some(COMMITTED_AT));
+            assert_eq!(git.committed_at, Some(COMMITTED_AT.parse().unwrap()));
             assert_eq!(git.r#ref, None);
             assert_eq!(git.base_sha.as_deref(), Some(BASE_SHA));
 
@@ -546,7 +529,7 @@ mod tests {
             };
             let git = report_git_info(git_root.as_deref(), Some(&push_ci)).expect("git info");
             assert_eq!(git.sha, head);
-            assert_eq!(git.committed_at, Some(COMMITTED_AT));
+            assert_eq!(git.committed_at, Some(COMMITTED_AT.parse().unwrap()));
             assert_eq!(git.r#ref.as_deref(), Some("refs/heads/main"));
             assert_eq!(git.base_sha, None);
 
@@ -580,7 +563,7 @@ mod tests {
             let meta = JsonMeta {
                 rustc: "1.89.0".to_string(),
                 os: "macos-aarch64".to_string(),
-                created_at: datetime!(2026-08-27 10:15:42 UTC),
+                created_at: "2026-08-27T10:15:42Z".parse().unwrap(),
                 source_root: Some(String::new()),
                 git: Some(JsonGitInfo {
                     committed_at: None,
@@ -611,7 +594,7 @@ mod tests {
             let meta = JsonMeta {
                 rustc: "1.89.0".to_string(),
                 os: "macos-aarch64".to_string(),
-                created_at: datetime!(2026-08-27 10:15:42 UTC),
+                created_at: "2026-08-27T10:15:42Z".parse().unwrap(),
                 source_root: Some(String::new()),
                 git: merge_git_info(
                     Some(detached_local(LOCAL_SHA)),
@@ -636,7 +619,7 @@ mod tests {
             assert_eq!(git.sha, LOCAL_SHA);
             assert_eq!(git.base_sha.as_deref(), Some(BASE_SHA));
             assert_eq!(git.repository.as_deref(), Some("hotpath-rs/hotpath"));
-            assert_eq!(git.committed_at, Some(COMMITTED_AT));
+            assert_eq!(git.committed_at, Some(COMMITTED_AT.parse().unwrap()));
             let ci = back.ci.expect("ci info");
             assert_eq!(ci.provider, "github-actions");
             assert_eq!(ci.event, "pull_request");

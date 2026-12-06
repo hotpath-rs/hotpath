@@ -449,7 +449,7 @@ mod tests {
         JsonMeta {
             rustc: "1.99.0".to_string(),
             os: "linux-x86_64".to_string(),
-            created_at: time::macros::datetime!(2026-10-24 10:00:00 UTC),
+            created_at: "2026-10-24T10:00:00Z".parse().unwrap(),
             source_root: Some(String::new()),
             git: Some(JsonGitInfo {
                 sha: "3f1c".to_string(),
@@ -523,7 +523,7 @@ mod tests {
         let detached = |mut r: JsonReport| {
             let git = r.meta.git.as_mut().unwrap();
             git.r#ref = None;
-            git.committed_at = Some(time::macros::datetime!(2026-11-15 14:30:00 UTC));
+            git.committed_at = Some("2026-11-15T14:30:00Z".parse().unwrap());
             r
         };
         let merged = merge(detached(native()), detached(own()), IcountRun::Counted).unwrap();
@@ -531,7 +531,7 @@ mod tests {
         assert_eq!(git.r#ref, None);
         assert_eq!(
             git.committed_at,
-            Some(time::macros::datetime!(2026-11-15 14:30:00 UTC))
+            Some("2026-11-15T14:30:00Z".parse().unwrap())
         );
     }
 

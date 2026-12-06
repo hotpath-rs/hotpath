@@ -144,11 +144,11 @@ mod tests {
         let meta = report.meta;
         assert!(!meta.rustc.is_empty(), "rustc version");
         assert!(meta.os.contains('-'), "os is <os>-<arch>: {}", meta.os);
-        assert!(meta.created_at.offset().is_utc());
-        let age = time::OffsetDateTime::now_utc() - meta.created_at;
+        let age =
+            hotpath::json::UtcTimestamp::now().unix_seconds() - meta.created_at.unix_seconds();
         assert!(
-            age >= time::Duration::ZERO && age < time::Duration::hours(1),
-            "created_at is recent: {} (age {age})",
+            (0..3600).contains(&age),
+            "created_at is recent: {} (age {age}s)",
             meta.created_at
         );
         assert_eq!(meta.source_root.as_deref(), Some(""));
