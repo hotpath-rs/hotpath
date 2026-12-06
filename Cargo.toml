@@ -66,7 +66,7 @@ hotpath-macros-meta = { path = "./crates/hotpath-macros-meta", version = "=0.33.
 hotpath-drain-meta = { path = "./crates/hotpath-drain-meta", version = "=0.33.3" }
 proc-macro2 = "1.0.75"
 quote = "1.0.35"
-syn = { version = "2.0.52", features = ["full"] }
+syn = { version = "3", features = ["full"] }
 
 [profile.profiling]
 inherits = "release"
