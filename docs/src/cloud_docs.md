@@ -2,6 +2,8 @@
 
 `hotpath-cloud` requires `hotpath` version `0.30.0` or newer.
 
+The upload runs the `curl` binary, which GitHub-hosted runners include. A job that runs in a `container:` image needs `curl` and CA certificates installed in it (`ca-certificates` on Debian and Ubuntu).
+
 ## Install the GitHub App
 
 Start by installing the GitHub App on your repository. It posts the performance comments on your pull requests.

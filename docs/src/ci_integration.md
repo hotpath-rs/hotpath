@@ -10,6 +10,8 @@ Log in at <a href="https://hotpath.rs/app" target="_blank" rel="noopener norefer
 
 hotpath-cloud requires `hotpath` `0.30.0` or newer.
 
+The upload runs the `curl` binary, which GitHub-hosted runners include. A job that runs in a `container:` image needs `curl` and CA certificates installed in it (`ca-certificates` on Debian and Ubuntu).
+
 Add the `hotpath-cloud` feature next to the profiling features you use:
 
 ```toml
@@ -528,6 +530,7 @@ An alternative for several scenarios of one program is a single benchmark workfl
 | `upload failed: hotpath/policy.toml is not a valid policy. Fix the file and push again; ...` | The policy file does not parse. `hotpath cloud validate-policy` shows the problem and its line. |
 | `upload failed: the hotpath GitHub App is not installed on ... (HTTP 403)` | The GitHub App is not installed on the repository. Install it, or add the repository to the installation, from <a href="https://hotpath.rs/app" target="_blank" rel="noopener noreferrer">hotpath.rs/app</a>. |
 | `upload failed: ... (HTTP 429)` | The repository is over its upload quota. |
+| `upload failed: could not run curl ...` | `curl` is not installed or not on `PATH`, usually in a slim `container:` image. Install it with CA certificates. |
 | The comment reads "no baseline yet" | The base branch has no report in this series. It appears after the first push to the default branch with the workflow in place. |
 | The comment reads "report not readable" | The report was produced by a `hotpath` version the server no longer reads. Update `hotpath`. |
 | The report is uploaded but no comment or check appears | The upload line contains `comment failed: ...`, and the job shows it as a warning. The usual cause is that the App's "Pull requests: write" or "Checks: write" permission is not approved for the installation. Approve it in the installation settings on GitHub (your account or organization settings, under Applications). |

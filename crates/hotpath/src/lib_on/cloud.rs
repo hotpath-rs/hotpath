@@ -19,7 +19,8 @@
 //! The OIDC token request is retried up to 5 times, with exponential backoff
 //! from 250ms, on any request error, a transport error while reading the
 //! response body, 502, 503 or 504. Other statuses and malformed JSON are
-//! final. Minting another token has no side effect. The upload is retried
+//! final. A missing `curl` binary is final for both requests (see
+//! `curl.rs`). Minting another token has no side effect. The upload is retried
 //! for up to 2 minutes, from 1s and at most 15s apart, so it outlasts a
 //! server restart or a migration applied late: on any request error, a
 //! transport error while reading the response body, 408 and any 5xx. Every
@@ -40,6 +41,9 @@ use crate::json::cloud_api::{
 };
 use crate::json::policy_file::policy_files_hint;
 use crate::json::JsonReport;
+use crate::lib_on::cloud::curl::BodyFile;
+
+mod curl;
 
 const AUDIENCE: &str = "hotpath.rs";
 const MINT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -302,14 +306,6 @@ pub(crate) fn missing_policy_message(benchmark: Option<&str>) -> String {
     )
 }
 
-fn agent(timeout: Duration) -> ureq::Agent {
-    ureq::Agent::config_builder()
-        .timeout_global(Some(timeout))
-        .http_status_as_error(false)
-        .build()
-        .into()
-}
-
 #[derive(Deserialize)]
 struct TokenResponse {
     value: String,
@@ -351,27 +347,28 @@ enum Mint {
 }
 
 fn mint_attempt(url: &str, request_token: &str) -> Result<String, Mint> {
-    let mut resp = agent(MINT_TIMEOUT)
-        .get(url)
-        .header("Authorization", &format!("bearer {request_token}"))
-        .call()
-        .map_err(|e| Mint::Retryable(format!("OIDC token request failed: {e}")))?;
-    let status = resp.status().as_u16();
+    let authorization = format!("bearer {request_token}");
+    let resp = curl::send(&curl::Request {
+        url,
+        headers: &[("Authorization", &authorization)],
+        body: None,
+        timeout: MINT_TIMEOUT,
+    })
+    .map_err(|e| match e {
+        curl::Error::Unavailable(message) => Mint::Fatal(message),
+        curl::Error::Transport(e) => Mint::Retryable(format!("OIDC token request failed: {e}")),
+    })?;
+    let status = resp.status;
     if status != 200 {
-        let body = read_body(&mut resp);
-        let message = format!("OIDC token request returned HTTP {status}: {body}");
+        let message = format!("OIDC token request returned HTTP {status}: {}", resp.body);
         return Err(if matches!(status, 502..=504) {
             Mint::Retryable(message)
         } else {
             Mint::Fatal(message)
         });
     }
-    let token: TokenResponse = resp.body_mut().read_json().map_err(|e| match e {
-        ureq::Error::Json(e) if !e.is_io() => {
-            Mint::Fatal(format!("invalid OIDC token response: {e}"))
-        }
-        e => Mint::Retryable(format!("OIDC token response failed: {e}")),
-    })?;
+    let token: TokenResponse = serde_json::from_str(&resp.body)
+        .map_err(|e| Mint::Fatal(format!("invalid OIDC token response: {e}")))?;
     Ok(token.value)
 }
 
@@ -393,12 +390,28 @@ pub(crate) fn post_report(base_url: &str, token: &str, benchmark: &str, body: &[
         }
     };
     let key = upload_key();
+    let body = match BodyFile::create(&format!("hotpath-upload-{key}.json.gz"), &body) {
+        Ok(file) => file,
+        Err(e) => {
+            return Outcome::Failed {
+                message: format!("failed to stage the report for upload: {e}"),
+                body: None,
+            }
+        }
+    };
     let started = std::time::Instant::now();
     let mut backoff = UPLOAD_BACKOFF;
     let mut attempts = 1;
     loop {
         let left = UPLOAD_DEADLINE.saturating_sub(started.elapsed());
-        match upload_attempt(base_url, &url, token, &key, &body, UPLOAD_TIMEOUT.min(left)) {
+        match upload_attempt(
+            base_url,
+            &url,
+            token,
+            &key,
+            body.path(),
+            UPLOAD_TIMEOUT.min(left),
+        ) {
             Ok(outcome) => return outcome,
             Err((message, body)) if started.elapsed() + backoff >= UPLOAD_DEADLINE => {
                 return Outcome::Failed {
@@ -422,31 +435,35 @@ fn upload_attempt(
     url: &str,
     token: &str,
     key: &str,
-    body: &[u8],
+    body: &Path,
     timeout: Duration,
 ) -> Result<Outcome, (String, Option<String>)> {
-    let mut resp = agent(timeout)
-        .post(url)
-        .header("Authorization", &format!("Bearer {token}"))
-        .header("Content-Type", "application/json")
-        .header("Content-Encoding", "gzip")
-        .header("Idempotency-Key", key)
-        .header("X-Hotpath-Version", env!("CARGO_PKG_VERSION"))
-        .send(body)
-        .map_err(|e| (format!("request to {base_url} failed: {e}"), None))?;
-    let status = resp.status().as_u16();
-    let request_id = resp
-        .headers()
-        .get("x-request-id")
-        .and_then(|v| v.to_str().ok())
-        .map(str::to_string);
-    let body = resp.body_mut().read_to_string().map_err(|e| {
-        (
-            format!("reading the HTTP {status} response from {base_url} failed: {e}"),
-            None,
-        )
-    })?;
-    match interpret(status, request_id, body) {
+    let authorization = format!("Bearer {token}");
+    let resp = match curl::send(&curl::Request {
+        url,
+        headers: &[
+            ("Authorization", &authorization),
+            ("Content-Type", "application/json"),
+            ("Content-Encoding", "gzip"),
+            ("Idempotency-Key", key),
+            ("X-Hotpath-Version", env!("CARGO_PKG_VERSION")),
+        ],
+        body: Some(body),
+        timeout,
+    }) {
+        Ok(resp) => resp,
+        Err(curl::Error::Unavailable(message)) => {
+            return Ok(Outcome::Failed {
+                message,
+                body: None,
+            })
+        }
+        Err(curl::Error::Transport(e)) => {
+            return Err((format!("request to {base_url} failed: {e}"), None))
+        }
+    };
+    let status = resp.status;
+    match interpret(status, resp.request_id, resp.body) {
         Outcome::Failed { message, body } if matches!(status, 408 | 500..=599) => {
             Err((message, body))
         }
@@ -741,10 +758,6 @@ fn emit(rendered: Rendered, env: &Env) {
             eprintln!("hotpath: could not write {}: {e}", path.display());
         }
     }
-}
-
-fn read_body(resp: &mut ureq::http::Response<ureq::Body>) -> String {
-    resp.body_mut().read_to_string().unwrap_or_default()
 }
 
 fn url_encode(s: &str) -> String {

@@ -45,7 +45,7 @@ hotpath-prometheus-meta = ["hotpath-meta", "hotpath-meta/hotpath-prometheus-meta
 # enables apply to every subsystem's queues, not only allocations.
 hotpath-ordered-drain = ["hotpath-alloc", "hotpath-drain/hotpath-ordered-drain"]
 hotpath-alloc = ["hotpath", "hotpath-macros/hotpath-alloc"]
-hotpath-cloud = ["hotpath", "dep:ureq", "ureq/rustls", "ureq/json", "dep:flate2"]
+hotpath-cloud = ["hotpath", "dep:flate2"]
 cloud = ["json", "dep:eyre", "dep:clap", "dep:ureq", "ureq/json", "ureq/rustls", "serde_json/preserve_order", "dep:percent-encoding", "time/macros"]
 tui = ["json", "dep:eyre", "dep:clap", "dep:reqwest", "reqwest/json", "reqwest/rustls", "dep:crossterm", "dep:ratatui", "dep:crossbeam-channel", "dep:tokio", "tokio/rt", "tokio/rt-multi-thread", "crossbeam", "dep:futures-util"]
 demo = ["hotpath-prometheus", "sqlx", "dep:sqlx", "diesel", "diesel/sqlite", "dep:libsqlite3-sys", "reqwest-0-13", "axum-0-8", "axum/tokio", "axum/http1", "tokio/net"]

@@ -32,7 +32,7 @@ hotpath-meta = [
   "dep:libc",
 ]
 hotpath-alloc-meta = []
-hotpath-cloud-meta = ["dep:ureq", "ureq/rustls", "ureq/json", "dep:flate2"]
+hotpath-cloud-meta = ["dep:flate2"]
 hotpath-cpu-meta = ["hotpath-macros-meta/hotpath-cpu-meta", "dep:object", "dep:rustc-demangle", "dep:flate2"]
 hotpath-callgrind-meta = ["hotpath-macros-meta/hotpath-callgrind-meta"]
 tui = ["json", "dep:eyre", "dep:clap", "dep:reqwest", "reqwest/json", "reqwest/rustls", "dep:crossterm", "dep:ratatui", "dep:crossbeam-channel", "dep:tokio", "tokio/rt", "crossbeam", "dep:futures-util"]
@@ -66,7 +66,6 @@ serde = { version = "1.0.184", features = ["derive"], optional = true }
 serde_json = { version = "1.0", optional = true }
 tiny_http = { version = "0.12", optional = true }
 tokio = { version = "1", features = ["rt"], optional = true }
-ureq = { version = "3", default-features = false, optional = true }
 reqwest = { version = "0.13", default-features = false, optional = true }
 futures-channel = { version = "0.3.31", features = ["sink"], optional = true }
 async-channel = { version = "2", optional = true }
@@ -99,4 +98,3 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(tokio_unstable)'] }
 [dev-dependencies]
 time = { version = "0.3.37", features = ["macros", "formatting"] }
 serde_json = "1.0"
-ureq = { version = "3", features = ["json"] }
