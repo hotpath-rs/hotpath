@@ -16,7 +16,7 @@ path = "bin/hotpath-samply-meta/main.rs"
 [features]
 default = ["threads"]
 # JSON report types (`hotpath_meta::json`) + formatting helpers, usable without profiling
-json = ["dep:serde", "dep:serde_json"]
+json = ["dep:serde", "dep:serde_json", "dep:time"]
 hotpath-meta = [
   "hotpath-macros-meta/hotpath-meta",
   "dep:hotpath-drain-meta",
@@ -43,7 +43,7 @@ async-channel = ["dep:tokio", "tokio/sync", "tokio/macros", "tokio/rt-multi-thre
 crossbeam = []
 flume = ["dep:flume", "dep:tokio", "tokio/rt-multi-thread"]
 threads = []
-dev-meta = ["dep:time", "time/formatting", "time/local-offset"]
+dev-meta = ["dep:time", "time/formatting", "time/local-offset", "time/macros"]
 hotpath-mcp-meta = ["hotpath-meta", "dep:rmcp", "dep:tokio", "tokio/rt", "tokio/net", "dep:axum", "axum/http1", "axum/tokio", "dep:tokio-util", "dep:schemars"]
 hotpath-prometheus-meta = ["hotpath-meta", "dep:prost"]
 hotpath-sink-meta = ["hotpath-meta"]
@@ -77,7 +77,10 @@ futures-sink = { version = "0.3.31", optional = true }
 futures-util = { version = "0.3.31", default-features = false, features = ["sink"], optional = true }
 pin-project-lite = { version = "0.2.12", optional = true }
 libc = { version = "0.2.150", optional = true }
-time = { version = "0.3.37", features = ["macros"], optional = true }
+# `parsing` only: report timestamps are formatted in `json::rfc3339`, so
+# hotpath never turns on `std`, `formatting` or `serde` in the profiled
+# program's own `time`.
+time = { version = "0.3.37", default-features = false, features = ["parsing"], optional = true }
 rmcp = { version = "3.10", features = ["server", "transport-streamable-http-server", "transport-streamable-http-server-session"], optional = true }
 schemars = { version = "1", optional = true }
 axum = { version = "0.8", default-features = false, optional = true }
@@ -96,5 +99,6 @@ quanta = { version = "0.12", optional = true }
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(tokio_unstable)'] }
 
 [dev-dependencies]
+time = { version = "0.3.37", features = ["macros", "formatting"] }
 serde_json = "1.0"
 ureq = { version = "3", features = ["json"] }

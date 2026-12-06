@@ -2,10 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
+use time::OffsetDateTime;
 
 use crate::json::{
     ChannelLogs, DataFlowLogEntry, FutureLog, FutureLogsList, HttpLogs, SqlLogs, StreamLogs,
-    UtcTimestamp,
 };
 
 use crate::output::{format_bytes, format_duration, FunctionLog, FunctionLogsList, ProfilingMode};
@@ -1193,7 +1193,8 @@ pub struct JsonMeta {
     /// `<os>-<arch>`, e.g. `macos-aarch64`.
     pub os: String,
     /// When the report was generated; RFC 3339 UTC on the wire, whole seconds.
-    pub created_at: UtcTimestamp,
+    #[serde(with = "crate::json::rfc3339")]
+    pub created_at: OffsetDateTime,
     /// Working directory relative to the enclosing git root: the prefix to
     /// prepend to relative `location.file` values ("" when the process ran
     /// from the repo root). `HOTPATH_META_SOURCE_ROOT` overrides; omitted
@@ -1307,8 +1308,12 @@ pub struct JsonGitInfo {
     pub repository: Option<String>,
     /// Committer timestamp of `sha`, RFC 3339 UTC on the wire. Omitted when
     /// git cannot resolve the commit from the checkout.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub committed_at: Option<UtcTimestamp>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::json::rfc3339::option"
+    )]
+    pub committed_at: Option<OffsetDateTime>,
 }
 
 /// How the run was produced. Field names are provider-neutral; `provider` is
