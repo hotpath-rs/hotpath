@@ -1,9 +1,8 @@
 use crate::instant::Instant;
-use arc_swap::ArcSwapOption;
 use crossbeam_channel::{bounded, unbounded, Select};
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
-use std::sync::{Arc, LazyLock, Mutex, RwLock};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
 use std::thread;
 
 pub(crate) static CONFIGURED_PERCENTILES: std::sync::OnceLock<Vec<f64>> =
@@ -604,9 +603,13 @@ impl HotpathGuard {
         let percentiles = percentiles.to_vec();
         let _ = CONFIGURED_PERCENTILES.set(percentiles.clone());
 
-        let arc_swap = FUNCTIONS_STATE.get_or_init(|| ArcSwapOption::from(None));
+        let functions_state = FUNCTIONS_STATE.get_or_init(|| Mutex::new(None));
 
-        if arc_swap.load().is_some() {
+        if functions_state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_some()
+        {
             panic!("More than one _hotpath guard cannot be alive at the same time.");
         }
 
@@ -849,7 +852,9 @@ impl HotpathGuard {
             })
             .expect("Failed to spawn hotpath-meta-worker thread");
 
-        arc_swap.store(Some(Arc::clone(&state_arc)));
+        *functions_state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(Arc::clone(&state_arc));
         set_measurements_active(true);
 
         crate::lib_on::START_TIME.get_or_init(Instant::now);
@@ -1837,8 +1842,10 @@ impl Drop for HotpathGuard {
             }
         }
 
-        if let Some(arc_swap) = FUNCTIONS_STATE.get() {
-            arc_swap.store(None);
+        if let Some(functions_state) = FUNCTIONS_STATE.get() {
+            *functions_state
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner) = None;
         }
 
         if let Some(e) = &merge_error {

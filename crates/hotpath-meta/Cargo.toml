@@ -20,7 +20,6 @@ json = ["dep:serde", "dep:serde_json", "dep:time"]
 hotpath-meta = [
   "hotpath-macros-meta/hotpath-meta",
   "dep:hotpath-drain-meta",
-  "dep:arc-swap",
   "dep:cfg-if",
   "dep:crossbeam-channel",
   "dep:hdrhistogram",
@@ -51,7 +50,6 @@ hotpath-sink-meta = ["hotpath-meta"]
 "criterion-0-8" = ["dep:criterion", "criterion/async"]
 
 [dependencies]
-arc-swap = { version = "1.7", optional = true }
 cfg-if = { version = "1.0", optional = true }
 clap = { version = "4", features = ["derive"], optional = true }
 crossbeam-channel = { version = "0.5", optional = true }

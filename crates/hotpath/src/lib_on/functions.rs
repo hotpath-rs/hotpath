@@ -3,9 +3,8 @@
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::{sync::LazyLock, sync::OnceLock, time::Duration};
+use std::{sync::Arc, sync::LazyLock, sync::Mutex, sync::OnceLock, time::Duration};
 
-use arc_swap::ArcSwapOption;
 use crossbeam_channel::{bounded, Sender};
 
 use crate::json::JsonFunctionsList;
@@ -403,8 +402,11 @@ where
     }
 }
 
+/// The live guard's functions state; `Some` while a guard exists, so a second
+/// guard is refused. Initialized by the first guard: `get().is_none()` means
+/// no guard was ever created.
 pub(crate) static FUNCTIONS_STATE: OnceLock<
-    ArcSwapOption<crate::lib_on::MetaRwLock<FunctionsState>>,
+    Mutex<Option<Arc<crate::lib_on::MetaRwLock<FunctionsState>>>>,
 > = OnceLock::new();
 
 pub(crate) static FUNCTIONS_QUERY_TX: OnceLock<crossbeam_channel::Sender<FunctionsQuery>> =
