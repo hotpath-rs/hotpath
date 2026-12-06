@@ -1193,7 +1193,7 @@ pub struct JsonMeta {
     /// `<os>-<arch>`, e.g. `macos-aarch64`.
     pub os: String,
     /// When the report was generated; RFC 3339 UTC on the wire, whole seconds.
-    #[serde(with = "time::serde::rfc3339")]
+    #[serde(with = "crate::json::rfc3339")]
     pub created_at: OffsetDateTime,
     /// Working directory relative to the enclosing git root: the prefix to
     /// prepend to relative `location.file` values ("" when the process ran
@@ -1311,7 +1311,7 @@ pub struct JsonGitInfo {
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
-        with = "time::serde::rfc3339::option"
+        with = "crate::json::rfc3339::option"
     )]
     pub committed_at: Option<OffsetDateTime>,
 }

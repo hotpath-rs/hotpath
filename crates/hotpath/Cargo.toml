@@ -19,7 +19,7 @@ path = "bin/hotpath-samply/main.rs"
 
 [features]
 default = ["threads"]
-json = ["dep:serde", "dep:serde_json", "dep:time", "time/serde-well-known"]
+json = ["dep:serde", "dep:serde_json", "dep:time"]
 hotpath = [
   "hotpath-macros/hotpath",
   "dep:hotpath-drain",
@@ -47,7 +47,7 @@ hotpath-prometheus-meta = ["hotpath-meta", "hotpath-meta/hotpath-prometheus-meta
 hotpath-ordered-drain = ["hotpath-alloc", "hotpath-drain/hotpath-ordered-drain"]
 hotpath-alloc = ["hotpath", "hotpath-macros/hotpath-alloc"]
 hotpath-cloud = ["hotpath", "dep:ureq", "ureq/rustls", "ureq/json", "dep:flate2"]
-cloud = ["json", "dep:eyre", "dep:clap", "dep:ureq", "ureq/json", "ureq/rustls", "serde_json/preserve_order", "dep:percent-encoding", "time/parsing"]
+cloud = ["json", "dep:eyre", "dep:clap", "dep:ureq", "ureq/json", "ureq/rustls", "serde_json/preserve_order", "dep:percent-encoding", "time/macros"]
 tui = ["json", "dep:eyre", "dep:clap", "dep:reqwest", "reqwest/json", "reqwest/rustls", "dep:crossterm", "dep:ratatui", "dep:crossbeam-channel", "dep:tokio", "tokio/rt", "tokio/rt-multi-thread", "crossbeam", "dep:futures-util"]
 demo = ["hotpath-prometheus", "sqlx", "dep:sqlx", "diesel", "diesel/sqlite", "dep:libsqlite3-sys", "reqwest-0-13", "axum-0-8", "axum/tokio", "axum/http1", "tokio/net"]
 tokio = ["dep:tokio", "tokio/sync", "tokio/time"]
@@ -69,7 +69,7 @@ diesel = ["dep:diesel"]
 "criterion-0-8" = ["dep:criterion", "criterion/async"]
 "axum-0-8" = ["dep:axum", "axum/matched-path", "dep:tower-layer", "dep:tower-service", "dep:pin-project-lite"]
 threads = []
-dev = ["dep:time", "time/formatting", "time/local-offset"]
+dev = ["dep:time", "time/formatting", "time/local-offset", "time/macros"]
 hotpath-cpu = ["hotpath", "hotpath-macros/hotpath-cpu", "dep:object", "dep:rustc-demangle", "dep:flate2"]
 hotpath-callgrind = ["hotpath", "hotpath-macros/hotpath-callgrind"]
 hotpath-mcp = ["hotpath", "dep:rmcp", "dep:tokio", "tokio/rt", "tokio/net", "dep:axum", "axum/http1", "axum/tokio", "dep:tokio-util", "dep:schemars"]
@@ -112,7 +112,10 @@ futures-sink = { version = "0.3.32", optional = true }
 futures-util = { version = "0.3.32", default-features = false, features = ["sink"], optional = true }
 pin-project-lite = { version = "0.2.12", optional = true }
 libc = { version = "0.2.172", optional = true }
-time = { version = "0.3.37", features = ["macros"], optional = true }
+# `parsing` only: report timestamps are formatted in `json::rfc3339`, so
+# hotpath never turns on `std`, `formatting` or `serde` in the profiled
+# program's own `time`.
+time = { version = "0.3.37", default-features = false, features = ["parsing"], optional = true }
 tracing = { version = "0.1", optional = true }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry"], optional = true }
 sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio"], optional = true }
@@ -144,6 +147,7 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(tokio_unstable)'] }
 features = ["hotpath-alloc", "hotpath-sink"]
 
 [dev-dependencies]
+time = { version = "0.3.37", features = ["macros", "formatting"] }
 tokio = { version = "1.47", features = ["rt", "rt-multi-thread", "macros", "sync", "time"] }
 futures-util = { version = "0.3.32", default-features = false, features = ["sink"] }
 prost = "0.14"

@@ -280,9 +280,13 @@ fn resolve_checkout_at(cwd: &Path, anchor: Option<SourceAnchor>) -> Option<Resol
     })
 }
 
-/// Whole seconds, so the wire value is `2026-08-27T10:15:42Z`.
+/// Whole seconds, so the wire value is `2026-08-27T10:15:42Z`. Computed the
+/// way `OffsetDateTime::now_utc` does, which needs `time`'s `std` feature.
 fn now_whole_seconds() -> OffsetDateTime {
-    let now = OffsetDateTime::now_utc();
+    let now = match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
+        Ok(after) => OffsetDateTime::UNIX_EPOCH + after,
+        Err(before) => OffsetDateTime::UNIX_EPOCH - before.duration(),
+    };
     now.replace_nanosecond(0).unwrap_or(now)
 }
 
