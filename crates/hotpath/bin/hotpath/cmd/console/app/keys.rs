@@ -233,6 +233,7 @@ impl App {
         match key_code {
             KeyCode::Down | KeyCode::Char('j') => self.select_next_thread(),
             KeyCode::Up | KeyCode::Char('k') => self.select_previous_thread(),
+            KeyCode::Char('s') | KeyCode::Char('S') => self.cycle_thread_sort(),
             KeyCode::Char('G') => {
                 self.pending_g = None;
                 self.last_thread();

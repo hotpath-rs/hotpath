@@ -814,6 +814,7 @@ fn render_threads_view(frame: &mut Frame, app: &mut App, area: Rect) {
         &mut app.threads_table_state,
         thread_position,
         total_threads,
+        app.thread_sort.label(),
         app.threads.rss_bytes.as_deref(),
         app.threads.rss_bytes_max.as_deref(),
         app.threads.total_alloc_bytes.as_deref(),

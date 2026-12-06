@@ -31,6 +31,66 @@ pub(crate) enum SelectedTab {
     Runtime,
 }
 
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ThreadSort {
+    #[default]
+    Cpu,
+    Name,
+    Status,
+}
+
+impl ThreadSort {
+    fn next(self) -> Self {
+        match self {
+            Self::Cpu => Self::Name,
+            Self::Name => Self::Status,
+            Self::Status => Self::Cpu,
+        }
+    }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Cpu => "CPU",
+            Self::Name => "name",
+            Self::Status => "status",
+        }
+    }
+
+    fn sort(self, threads: &mut [hotpath::json::JsonThreadEntry]) {
+        match self {
+            Self::Cpu => threads.sort_by(|a, b| {
+                let a_cpu = parse_cpu_percent(a.cpu_percent.as_deref());
+                let b_cpu = parse_cpu_percent(b.cpu_percent.as_deref());
+                b_cpu
+                    .partial_cmp(&a_cpu)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+                    .then_with(|| a.os_tid.cmp(&b.os_tid))
+            }),
+            Self::Name => threads.sort_by(|a, b| {
+                a.name
+                    .to_lowercase()
+                    .cmp(&b.name.to_lowercase())
+                    .then_with(|| a.os_tid.cmp(&b.os_tid))
+            }),
+            Self::Status => threads.sort_by(|a, b| {
+                let a_running = a.status.trim().eq_ignore_ascii_case("Running");
+                let b_running = b.status.trim().eq_ignore_ascii_case("Running");
+                b_running
+                    .cmp(&a_running)
+                    .then_with(|| a.status.to_lowercase().cmp(&b.status.to_lowercase()))
+                    .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+                    .then_with(|| a.os_tid.cmp(&b.os_tid))
+            }),
+        }
+    }
+}
+
+fn parse_cpu_percent(value: Option<&str>) -> f64 {
+    value
+        .and_then(|value| value.trim().trim_end_matches('%').parse::<f64>().ok())
+        .unwrap_or(0.0)
+}
+
 impl SelectedTab {
     pub(crate) fn number(&self) -> u8 {
         match self {
@@ -307,6 +367,7 @@ pub(crate) struct App {
     pub(crate) inspected_data_flow_log: Option<InspectedDataFlowLog>,
 
     pub(crate) threads: JsonThreadsList,
+    pub(crate) thread_sort: ThreadSort,
     pub(crate) threads_table_state: TableState,
 
     pub(crate) debug_stats: Vec<JsonDebugEntry>,
@@ -531,6 +592,7 @@ impl App {
                 total_dealloc_bytes: None,
                 alloc_dealloc_diff: None,
             },
+            thread_sort: ThreadSort::default(),
             threads_table_state: TableState::default().with_selected(0),
             debug_stats: Vec::new(),
             debug_table_state: TableState::default().with_selected(0),

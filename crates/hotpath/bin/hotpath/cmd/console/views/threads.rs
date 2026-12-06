@@ -37,6 +37,7 @@ pub(crate) fn render_threads_panel(
     table_state: &mut TableState,
     thread_position: usize,
     total_threads: usize,
+    sort_label: &str,
     rss_bytes: Option<&str>,
     rss_bytes_max: Option<&str>,
     total_alloc_bytes: Option<&str>,
@@ -164,7 +165,7 @@ pub(crate) fn render_threads_panel(
         Constraint::Percentage(15), // Diff
     ];
 
-    let title = " Threads - CPU usage and memory metrics. ";
+    let title = format!(" Threads - CPU and memory metrics - sort: {sort_label} (s) ");
     let table_block = Block::bordered()
         .title(format!(" [{}/{}] ", thread_position, total_threads))
         .title(Span::styled(title, common_styles::TITLE_STYLE_YELLOW))
