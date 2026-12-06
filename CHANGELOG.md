@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.33.3] - 2026-12-06
+
+### 🐛 Bug Fixes
+
+- Minimize time crate features
+
+
+### ⚙️ Miscellaneous Tasks
+
+- Release 0.33.3
+
+
 ## [0.33.2] - 2026-12-02
 
 ### 🐛 Bug Fixes
