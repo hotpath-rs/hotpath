@@ -12,17 +12,17 @@ A third mode, Callgrind only (instruction counts and allocations, no timing), ex
 There are two setups, picked in step 1:
 
 - **Same repository**: pull requests come from branches of the repository itself (private repositories, or public ones that do not benchmark fork pull requests). One workflow runs the benchmark and uploads the report.
-- **Forks**: a public repository that wants pull requests from forks benchmarked too. A job triggered by a fork's pull request cannot upload, so the pull request job stores the report as an artifact and a relay workflow uploads it from a job that never checks out or runs code from the pull request. "Pull requests from forks" in https://hotpath.rs/ci_integration explains the design. This setup also covers pull requests from branches of the same repository.
+- **Forks**: a public repository that wants pull requests from forks benchmarked too. A job triggered by a fork's pull request cannot upload, so the pull request job stores the report as an artifact and a relay workflow uploads it from a job that never checks out or runs code from the pull request. "Pull requests from forks" in https://hotpath.rs/ci_integration.md explains the design. This setup also covers pull requests from branches of the same repository.
 
 ## Documentation
 
-The hotpath docs are the reference for the workflow files, every environment variable and every policy key; this page only holds the procedure. Every page of https://hotpath.rs is served as markdown when requested with an `Accept: text/markdown` header:
+The hotpath docs are the reference for the workflow files, every environment variable and every policy key; this page only holds the procedure. Every docs page of https://hotpath.rs has a markdown version at the same URL with `.md` appended:
 
 ```bash
-curl -fsSL -H 'Accept: text/markdown' https://hotpath.rs/ci_integration
+curl -fsSL https://hotpath.rs/ci_integration.md
 ```
 
-Before each step, fetch the pages it names and follow them instead of relying on memory. Keep `-fsSL` and the header. If a fetch fails, stop and tell the user which URL could not be retrieved; do not continue from memory. A `#fragment` is not sent to the server: fetch the whole page and find the heading.
+Before each step, fetch the pages it names and follow them instead of relying on memory. Keep `-fsSL` and the `.md` suffix. If a fetch fails, stop and tell the user which URL could not be retrieved; do not continue from memory. A `#fragment` is not sent to the server: fetch the whole page and find the heading.
 
 The docs describe the latest hotpath release, `{{HOTPATH_RELEASE_TAG}}` (the crate version is the tag without its `v`). Check the installed version in `Cargo.lock`:
 
@@ -34,12 +34,12 @@ The docs describe the latest hotpath release, `{{HOTPATH_RELEASE_TAG}}` (the cra
 
 | Page | Covers |
 |---|---|
-| https://hotpath.rs/ci_integration | setup, "Pull requests from the same repository", "Pull requests from forks" (the benchmark workflow, the relay workflow and its inputs), failing the job, environment variables, "Profiling modes" (merged, "ARM64 runners", native, Callgrind only), several benchmarks, troubleshooting |
-| https://hotpath.rs/callgrind | the `hotpath-callgrind` feature: running under Callgrind, local optimization, platform setup (ARM64, macOS containers), merged reports ("Timing and instruction counts in one report"), what is counted, reproducibility limits, comparing runs, build requirements |
-| https://hotpath.rs/regression_policy | the policy file: sections, keys, validation, the pull request comment and check |
-| https://hotpath.rs/performance_budgets | absolute limits in the same policy file |
-| https://hotpath.rs/criterion | Criterion benchmarks as hotpath benchmarks: setup, fixed iterations, one benchmark per process, native and Callgrind runs |
-| https://hotpath.rs/cloud_docs | what hotpath-cloud is |
+| https://hotpath.rs/ci_integration.md | setup, "Pull requests from the same repository", "Pull requests from forks" (the benchmark workflow, the relay workflow and its inputs), failing the job, environment variables, "Profiling modes" (merged, "ARM64 runners", native, Callgrind only), several benchmarks, troubleshooting |
+| https://hotpath.rs/callgrind.md | the `hotpath-callgrind` feature: running under Callgrind, local optimization, platform setup (ARM64, macOS containers), merged reports ("Timing and instruction counts in one report"), what is counted, reproducibility limits, comparing runs, build requirements |
+| https://hotpath.rs/regression_policy.md | the policy file: sections, keys, validation, the pull request comment and check |
+| https://hotpath.rs/performance_budgets.md | absolute limits in the same policy file |
+| https://hotpath.rs/criterion.md | Criterion benchmarks as hotpath benchmarks: setup, fixed iterations, one benchmark per process, native and Callgrind runs |
+| https://hotpath.rs/cloud_docs.md | what hotpath-cloud is |
 
 ## Steps
 
@@ -49,7 +49,7 @@ The docs describe the latest hotpath release, `{{HOTPATH_RELEASE_TAG}}` (the cra
 - Check whether hotpath-cloud is already set up: a workflow that sets `HOTPATH_UPLOAD` or has `hotpath-relay` in a `uses:`. If it is:
   - Unless the user asked for another benchmark, do not set anything up. Report the existing setup instead: each workflow file and its `name:`, each `HOTPATH_BENCHMARK`, its profiling mode (merged when the Callgrind step sets `HOTPATH_MERGE_REPORT`, Callgrind only when the job runs `valgrind --tool=callgrind` without it, native otherwise), whether it uses the relay (each relay file, its `workflows:` and its inputs), the policy files in `hotpath/` and the README badge. Then stop.
   - If the user asked for another benchmark, continue to add only that one, with the setup (same repository or forks) the existing benchmarks use. Its benchmark name, workflow file and workflow `name:` must all differ from the existing ones (steps 2 and 6).
-  - Never change the profiling mode, the benchmark name, the workflow or the policy of an existing benchmark unless the user asks. If the user asks to switch a native or Callgrind-only benchmark to merged mode, check the requirements of step 3 and follow "Profiling modes" in https://hotpath.rs/ci_integration: replace the benchmark's job(s) with the merged workflow of the setup sections (step 6), keeping its benchmark name, workflow `name:` and policy file, and add `[functions.icount]` as step 5 describes.
+  - Never change the profiling mode, the benchmark name, the workflow or the policy of an existing benchmark unless the user asks. If the user asks to switch a native or Callgrind-only benchmark to merged mode, check the requirements of step 3 and follow "Profiling modes" in https://hotpath.rs/ci_integration.md: replace the benchmark's job(s) with the merged workflow of the setup sections (step 6), keeping its benchmark name, workflow `name:` and policy file, and add `[functions.icount]` as step 5 describes.
 - Check whether hotpath is already set up: a `hotpath` dependency, `#[hotpath::main]` (or `HotpathGuardBuilder`) and instrumented functions. If it is not, set it up first by following https://hotpath.rs/agent/setup (skip its "Offer hotpath-cloud" step), then continue here.
 - Pick the setup, unless an existing benchmark already decides it. Check whether the repository is public or private (`gh repo view --json visibility`). A private repository uses the **same repository** setup. For a public repository, ask the user whether pull requests from forks should be benchmarked: if yes, use the **forks** setup, otherwise the **same repository** one, and tell them fork pull requests will then not get a comment.
 
@@ -57,7 +57,7 @@ The docs describe the latest hotpath release, `{{HOTPATH_RELEASE_TAG}}` (the cra
 
 The benchmark is a program instrumented with hotpath that runs a **fixed workload**: the same work on every run, so two runs of one commit report the same allocations. It runs to completion and exits normally, so the hotpath guard is dropped and the report is written.
 
-- Prefer an existing Criterion benchmark: it already drives the hot code with fixed inputs. One Criterion benchmark id (for example `codec/decode`) is one hotpath benchmark, run with a fixed `HOTPATH_CRITERION_ITERATIONS` that finishes in a few seconds natively. A benchmark file that does not import from `hotpath::criterion` yet must be converted first, as step 5 "Convert Criterion benchmarks" of https://hotpath.rs/agent/setup describes; one that uses an API https://hotpath.rs/criterion lists as unsupported cannot be used. Ask the user which id when it is not obvious.
+- Prefer an existing Criterion benchmark: it already drives the hot code with fixed inputs. One Criterion benchmark id (for example `codec/decode`) is one hotpath benchmark, run with a fixed `HOTPATH_CRITERION_ITERATIONS` that finishes in a few seconds natively. A benchmark file that does not import from `hotpath::criterion` yet must be converted first, as step 5 "Convert Criterion benchmarks" of https://hotpath.rs/agent/setup describes; one that uses an API https://hotpath.rs/criterion.md lists as unsupported cannot be used. Ask the user which id when it is not obvious.
 - Otherwise prefer an existing example, binary or integration test that exercises the code the user cares about. Ask the user which one when it is not obvious.
 - If there is none, propose a new example (`examples/hotpath_benchmark.rs`) and write it only after the user agrees. A useful one:
   - drives the project's main work through its public API (the library's core operations, a server's main request flow, a CLI's main command), with realistic input sizes taken from existing tests, fixtures or `benches/`;
@@ -70,7 +70,7 @@ The benchmark is a program instrumented with hotpath that runs a **fixed workloa
 
 ### 3. Pick the profiling mode
 
-Docs: https://hotpath.rs/ci_integration ("Profiling modes"), https://hotpath.rs/callgrind ("Timing and instruction counts in one report").
+Docs: https://hotpath.rs/ci_integration.md ("Profiling modes"), https://hotpath.rs/callgrind.md ("Timing and instruction counts in one report").
 
 Use **merged** when all of these hold, otherwise **native**:
 
@@ -85,13 +85,13 @@ Never pick Callgrind only for a new benchmark. Merged mode is preferred, not req
 
 ### 4. Add the features
 
-Docs: https://hotpath.rs/ci_integration ("Setup", and "Profiling modes").
+Docs: https://hotpath.rs/ci_integration.md ("Setup", and "Profiling modes").
 
 Add the `hotpath-cloud` feature passthrough from the docs snippet to the benchmark crate's `Cargo.toml`, next to the existing hotpath features, unless it is already there. For merged mode add the `hotpath-callgrind` passthrough as well, and keep `hotpath-alloc`. Keep the project's `hotpath` version, upgraded only as the version rules under "Documentation" require (at least `0.30.0`). Never add them to `default`. In the forks setup, the pull request job needs them too, although it does not upload.
 
 ### 5. Add the policy file
 
-Docs: https://hotpath.rs/regression_policy ("Which file a run uses", "Functions instructions").
+Docs: https://hotpath.rs/regression_policy.md ("Which file a run uses", "Functions instructions").
 
 Every benchmark must have a policy file, or its uploads are refused. A run uses `hotpath/<benchmark>-policy.toml` when it exists, otherwise the shared `hotpath/policy.toml` (and only the file `HOTPATH_POLICY_PATH` names, when a workflow sets it). Pick the case that applies:
 
@@ -154,7 +154,7 @@ In the forks setup, a pull request is judged under the policy file of its own br
 
 ### 6. Add the workflows
 
-Follow the section of the setup picked in step 1. Never overwrite an existing workflow file: if the file name below is taken, or a workflow with the same `name:` exists, use `hotpath-<benchmark>.yml` and `name: hotpath <benchmark>` instead, and ask the user if that is taken too. The setup sections of https://hotpath.rs/ci_integration show the merged workflows; copy them as is for merged mode, keeping in every job: the pinned runner label, Valgrind installation and Rust toolchain (never `ubuntu-latest` or `stable`), one `cargo build` with `--features hotpath-alloc,hotpath-cloud,hotpath-callgrind` and the same binary run twice, the job-level `env` with static values (the benchmark name, `HOTPATH_USER_METADATA`, `HOTPATH_OUTPUT_FORMAT: json`), `HOTPATH_UPLOAD`, `HOTPATH_MERGE_REPORT` and the output paths only on their step, `HOTPATH_CALLGRIND_OUT_FILE` equal to `--callgrind-out-file`, the `jq` check and the longer timeout. For native mode use "Native" under "Profiling modes" instead (in the forks setup, both jobs in that shape).
+Follow the section of the setup picked in step 1. Never overwrite an existing workflow file: if the file name below is taken, or a workflow with the same `name:` exists, use `hotpath-<benchmark>.yml` and `name: hotpath <benchmark>` instead, and ask the user if that is taken too. The setup sections of https://hotpath.rs/ci_integration.md show the merged workflows; copy them as is for merged mode, keeping in every job: the pinned runner label, Valgrind installation and Rust toolchain (never `ubuntu-latest` or `stable`), one `cargo build` with `--features hotpath-alloc,hotpath-cloud,hotpath-callgrind` and the same binary run twice, the job-level `env` with static values (the benchmark name, `HOTPATH_USER_METADATA`, `HOTPATH_OUTPUT_FORMAT: json`), `HOTPATH_UPLOAD`, `HOTPATH_MERGE_REPORT` and the output paths only on their step, `HOTPATH_CALLGRIND_OUT_FILE` equal to `--callgrind-out-file`, the `jq` check and the longer timeout. For native mode use "Native" under "Profiling modes" instead (in the forks setup, both jobs in that shape).
 
 The Valgrind installation follows the runner's architecture, in every job that runs the benchmark (the same-repository job, and both the `upload` and `report` jobs of the forks setup), never mixed: on x86_64 (`runs-on: ubuntu-26.04`) the pinned apt package of the docs workflow; on ARM64 (`runs-on: ubuntu-26.04-arm`) the `hotpath-rs/setup-valgrind@v1.1.0` step with `version: 3.28.0.hotpath-rs-2` in place of the apt step, as "ARM64 runners" under "Profiling modes" shows. Changing only `runs-on` is wrong: hotpath.rs refuses ARM64 instruction counts from any other Valgrind build. Keep `HOTPATH_USER_METADATA` consistent with the job (`runner=Linux-ARM64` and `valgrind=3.28.0.hotpath-rs-2` on ARM64), the same in every job.
 
@@ -178,7 +178,7 @@ For a Criterion benchmark, adapt every job that builds and runs it the same way,
 
 #### Same repository
 
-Docs: https://hotpath.rs/ci_integration ("Pull requests from the same repository").
+Docs: https://hotpath.rs/ci_integration.md ("Pull requests from the same repository").
 
 Create `.github/workflows/hotpath-benchmark.yml` (or the unique name above) from the workflow in that section, copied as is. Then adapt only:
 
@@ -192,7 +192,7 @@ Keep the `test -s` line, the `jq` check, the absolute response path, the job-lev
 
 #### Forks: the benchmark workflow
 
-Docs: https://hotpath.rs/ci_integration ("Pull requests from forks", "The benchmark workflow").
+Docs: https://hotpath.rs/ci_integration.md ("Pull requests from forks", "The benchmark workflow").
 
 Create `.github/workflows/hotpath-benchmark.yml` (or the unique name above) from the workflow in that section, copied as is, with its `upload` and `report` jobs. Then adapt only:
 
@@ -209,12 +209,12 @@ Never set `HOTPATH_UPLOAD` or `id-token: write` in the `report` job: it runs unt
 
 #### Forks: the relay workflow
 
-Docs: https://hotpath.rs/ci_integration ("The relay workflow").
+Docs: https://hotpath.rs/ci_integration.md ("The relay workflow").
 
 One relay serves every benchmark workflow. Find the existing relays first: workflows with `hotpath-relay` in a `uses:`, with their `workflows:` and inputs.
 
 - **No relay:** create `.github/workflows/hotpath-relay.yml` (or, when that file name is taken, a unique one) from the workflow in that section, copied as is. Add `source_root` (the build workspace relative to the repository root) when the benchmark is built in a nested Cargo workspace.
-- **One relay:** never add a second one. Add the new benchmark workflow's `name:` to its `workflows:` and turn its inputs into the lookups from "Several benchmarks in one repository" in https://hotpath.rs/ci_integration: `benchmark` gets an entry for every listed workflow; `artifact_name`, `report_file` and `source_root` keep each existing workflow's current value as an entry when it differs from the default. The new benchmark uses the default `artifact_name` and `report_file`; determine its `source_root` from its actual build workspace, adding an entry to the lookup when it differs from the repository root.
+- **One relay:** never add a second one. Add the new benchmark workflow's `name:` to its `workflows:` and turn its inputs into the lookups from "Several benchmarks in one repository" in https://hotpath.rs/ci_integration.md: `benchmark` gets an entry for every listed workflow; `artifact_name`, `report_file` and `source_root` keep each existing workflow's current value as an entry when it differs from the default. The new benchmark uses the default `artifact_name` and `report_file`; determine its `source_root` from its actual build workspace, adding an entry to the lookup when it differs from the repository root.
 - **Several relays** (one per benchmark, from an older setup): leave them as they are and give the new benchmark its own relay in the same shape. Merge them into one only if the user asks, moving every value into the lookups and deleting the old files in the same change.
 
 Never change an existing benchmark's artifact name, report file or source root, and never list a workflow in more than one relay's `workflows:`: it would be uploaded twice. Keep an existing relay's `uses:` line as it is. Then check:
@@ -228,7 +228,7 @@ Tell the user the "Things to know about `workflow_run`" of the docs: the relay r
 
 #### Failing the job
 
-A regression never fails the job. If the user wants the pull request's `hotpath / <benchmark>` check to fail, or to block merges, follow "Failing the job" in https://hotpath.rs/ci_integration and "Pull request check" in https://hotpath.rs/regression_policy, and validate the policy after the edit.
+A regression never fails the job. If the user wants the pull request's `hotpath / <benchmark>` check to fail, or to block merges, follow "Failing the job" in https://hotpath.rs/ci_integration.md and "Pull request check" in https://hotpath.rs/regression_policy.md, and validate the policy after the edit.
 
 ### 7. Verify locally
 
@@ -295,7 +295,7 @@ Without Linux and a suitable Valgrind (on ARM64, the patched build), do not inst
 
 ### 8. Add the README badge
 
-Docs: https://hotpath.rs/cloud_docs ("README badge").
+Docs: https://hotpath.rs/cloud_docs.md ("README badge").
 
 Add the hotpath-cloud badge to the README that GitHub renders for the repository (the repository root `README.md`, not a member crate's README in a workspace), linking to the repository's page on hotpath.rs. Take `OWNER/NAME` from `gh repo view --json nameWithOwner -q .nameWithOwner`, or from the `origin` remote:
 
@@ -309,11 +309,11 @@ Add the hotpath-cloud badge to the README that GitHub renders for the repository
 
 ### 9. Tell the user what is left
 
-- Log in at https://hotpath.rs/app and install the hotpath GitHub App on the repository from the dashboard ("Install the hotpath app" or "Add repositories"). "Setup" in https://hotpath.rs/ci_integration lists the access it needs.
+- Log in at https://hotpath.rs/app and install the hotpath GitHub App on the repository from the dashboard ("Install the hotpath app" or "Add repositories"). "Setup" in https://hotpath.rs/ci_integration.md lists the access it needs.
 - Commit the workflow(s) and the policy file and merge them to the default branch. Pull request branches older than that commit have no policy file, so their uploads are refused until the default branch is merged into them. The first push to the default branch uploads the **baseline** (and the relay of the forks setup only runs once it is on the default branch). Until the baseline exists, pull request comments read "no baseline yet".
 - The badge links to the repository's page on hotpath.rs, which shows "not found" until the GitHub App is installed. Reports of a public repository are public by default; for a private repository the page opens only for users with access to it.
-- From then on, every pull request gets a performance comment. `hotpath cloud diff` reads the same verdict as JSON (https://hotpath.rs/agents_cli).
-- If an upload, a comment or the relay does not show up, the "Troubleshooting" table of https://hotpath.rs/ci_integration maps each symptom to its cause.
+- From then on, every pull request gets a performance comment. `hotpath cloud diff` reads the same verdict as JSON (https://hotpath.rs/agents_cli.md).
+- If an upload, a comment or the relay does not show up, the "Troubleshooting" table of https://hotpath.rs/ci_integration.md maps each symptom to its cause.
 
 Do not commit or push unless the user asks.
 
@@ -322,7 +322,7 @@ Do not commit or push unless the user asks.
 - Never enable `hotpath`, `hotpath-alloc`, `hotpath-cloud` or `hotpath-callgrind` by default; profiling stays opt-in.
 - Never put a token or secret in a workflow; uploads authenticate with the OIDC token of trusted jobs.
 - In the forks setup, never give the pull request job `id-token: write` or secrets, and never check out pull request code in the relay.
-- One benchmark per `HOTPATH_BENCHMARK` name, workflow file and workflow `name:`; in the forks setup, one relay for all of them unless the repository already has one relay per benchmark. For several benchmarks, follow "Several benchmarks in one repository" in https://hotpath.rs/ci_integration.
+- One benchmark per `HOTPATH_BENCHMARK` name, workflow file and workflow `name:`; in the forks setup, one relay for all of them unless the repository already has one relay per benchmark. For several benchmarks, follow "Several benchmarks in one repository" in https://hotpath.rs/ci_integration.md.
 - Never overwrite an existing workflow, policy file or badge. Running this procedure again on a configured repository reports the setup (step 1) instead of adding anything.
 - Keep the edits to the feature, the policy file, the workflow(s), the README badge and, if the user agreed, the benchmark program. Leave unrelated workflows and repository settings alone.
 - Do not install the GitHub App, log in to hotpath.rs or trigger an upload on the user's behalf; tell them the steps instead.

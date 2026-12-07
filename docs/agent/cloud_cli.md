@@ -4,13 +4,13 @@ Instructions for an AI coding agent. `hotpath cloud` is the command line client 
 
 ## Documentation
 
-The hotpath docs are the reference for every command, flag, JSON field and policy key; this page only holds the workflow. Every page of https://hotpath.rs is served as markdown when requested with an `Accept: text/markdown` header:
+The hotpath docs are the reference for every command, flag, JSON field and policy key; this page only holds the workflow. Every docs page of https://hotpath.rs has a markdown version at the same URL with `.md` appended:
 
 ```bash
-curl -fsSL -H 'Accept: text/markdown' https://hotpath.rs/agents_cli
+curl -fsSL https://hotpath.rs/agents_cli.md
 ```
 
-Fetch https://hotpath.rs/agents_cli before the first `hotpath cloud` command, and the other pages when the task reaches them, instead of relying on memory. Keep `-fsSL` and the header. If a fetch fails, stop and tell the user which URL could not be retrieved; do not continue from memory. A `#fragment` is not sent to the server: fetch the whole page and find the heading.
+Fetch https://hotpath.rs/agents_cli.md before the first `hotpath cloud` command, and the other pages when the task reaches them, instead of relying on memory. Keep `-fsSL` and the `.md` suffix. If a fetch fails, stop and tell the user which URL could not be retrieved; do not continue from memory. A `#fragment` is not sent to the server: fetch the whole page and find the heading.
 
 The docs describe the latest hotpath release, `{{HOTPATH_RELEASE_TAG}}` (the crate version is the tag without its `v`). Check the installed version in `Cargo.lock`:
 
@@ -23,11 +23,11 @@ Do not commit unless the user asks. If they do and you upgraded hotpath, keep th
 
 | Page | Covers |
 |---|---|
-| https://hotpath.rs/agents_cli | install and authenticate, `repos`, `benchmarks`, `report`, `reports` (history and filters), `diff` (flags, JSON answer, how to read it), `validate-policy`, `init`, output and exit codes |
-| https://hotpath.rs/regression_policy | the policy file: which file a run uses, sections, keys, the pull request comment and check |
-| https://hotpath.rs/performance_budgets | budget rules, units, broken budgets |
-| https://hotpath.rs/ci_integration | the CI workflow that uploads reports, "Profiling modes" (merged, native, Callgrind only), troubleshooting uploads |
-| https://hotpath.rs/callgrind | instruction counts (`icount`): running under Callgrind locally (Linux, or an ARM64 Linux container on macOS), merged reports, what is counted, reproducibility limits, comparing runs |
+| https://hotpath.rs/agents_cli.md | install and authenticate, `repos`, `benchmarks`, `report`, `reports` (history and filters), `diff` (flags, JSON answer, how to read it), `validate-policy`, `init`, output and exit codes |
+| https://hotpath.rs/regression_policy.md | the policy file: which file a run uses, sections, keys, the pull request comment and check |
+| https://hotpath.rs/performance_budgets.md | budget rules, units, broken budgets |
+| https://hotpath.rs/ci_integration.md | the CI workflow that uploads reports, "Profiling modes" (merged, native, Callgrind only), troubleshooting uploads |
+| https://hotpath.rs/callgrind.md | instruction counts (`icount`): running under Callgrind locally (Linux, or an ARM64 Linux container on macOS), merged reports, what is counted, reproducibility limits, comparing runs |
 
 ## Setup
 
@@ -48,7 +48,7 @@ Branch on the exit code, then read the JSON ("Output and exit codes"). Do not pa
    hotpath cloud report --repo OWNER/NAME --benchmark NAME --commit $(git rev-parse HEAD) --no-payload
    ```
 
-   `not_found` means the upload has not arrived yet. If it never arrives, check the CI run with `gh run list` / `gh run view` and the "Troubleshooting" table of https://hotpath.rs/ci_integration.
+   `not_found` means the upload has not arrived yet. If it never arrives, check the CI run with `gh run list` / `gh run view` and the "Troubleshooting" table of https://hotpath.rs/ci_integration.md.
 3. Read the judgement, as the "diff" section explains it:
 
    ```bash
@@ -82,12 +82,12 @@ hotpath cloud diff ... | jq '.budgets.findings[] | {entity: .entity.name, actual
   - More instructions is more work, not necessarily more elapsed time; say so when you report it, and do not claim a speed regression from the count alone.
   - Counts from a local run differ from CI's even for the same commit: compare a fix against a local run of the base commit, never against the CI numbers.
   - Raising `[functions.icount]` `min_percent_change` to make a result disappear is loosening the policy (see "Rules"). Raise it only with the user's agreement and from measured run-to-run variation.
-- Profile locally to confirm before and after a fix: run the benchmark the CI workflow runs, with the same `--features`, and compare the printed hotpath report. For an `icount` regression that means running it under Valgrind as the workflow does, which needs x86_64 or ARM64 Linux (ARM64 with the patched Valgrind `3.28.0.hotpath-rs-2`, on macOS in an ARM64 Linux container, see https://hotpath.rs/callgrind; counts from the two architectures are not comparable, so compare a fix against the CI runner's architecture, or before and after on the same local one): the merged pair (native run, then the Callgrind run with `HOTPATH_MERGE_REPORT`) when you also want timing, or only the Callgrind run when the counts are enough. Elsewhere, push the fix and read the next verdict.
+- Profile locally to confirm before and after a fix: run the benchmark the CI workflow runs, with the same `--features`, and compare the printed hotpath report. For an `icount` regression that means running it under Valgrind as the workflow does, which needs x86_64 or ARM64 Linux (ARM64 with the patched Valgrind `3.28.0.hotpath-rs-2`, on macOS in an ARM64 Linux container, see https://hotpath.rs/callgrind.md; counts from the two architectures are not comparable, so compare a fix against the CI runner's architecture, or before and after on the same local one): the merged pair (native run, then the Callgrind run with `HOTPATH_MERGE_REPORT`) when you also want timing, or only the Callgrind run when the counts are enough. Elsewhere, push the fix and read the next verdict.
 - A broken budget names its rule's `message`, which usually says what the limit protects.
 
 ## Rules
 
 - Never loosen the policy (`hotpath/*.toml`) or a budget to make a regression or a broken budget go away. Fix the code, or explain the trade-off to the user and let them decide.
-- If the user asks to change the policy, fetch https://hotpath.rs/regression_policy (and https://hotpath.rs/performance_budgets for budgets), edit `hotpath/policy.toml` (or `hotpath/<benchmark>-policy.toml`) and check it with `hotpath cloud validate-policy` (`--benchmark NAME` for a benchmark's own file) before pushing. An upload with an invalid policy is refused.
+- If the user asks to change the policy, fetch https://hotpath.rs/regression_policy.md (and https://hotpath.rs/performance_budgets.md for budgets), edit `hotpath/policy.toml` (or `hotpath/<benchmark>-policy.toml`) and check it with `hotpath cloud validate-policy` (`--benchmark NAME` for a benchmark's own file) before pushing. An upload with an invalid policy is refused.
 - `hotpath cloud init` writes the default policy when the repository has none. It never replaces an existing file without `--force`; do not pass `--force` unless the user asks.
 - `HOTPATH_API_TOKEN` is a credential: never print it, echo it, log it or commit it.

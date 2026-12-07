@@ -14,13 +14,13 @@ If any of these is missing, point the user to https://hotpath.rs/prometheus_graf
 
 ## Documentation
 
-The hotpath docs are the reference for every metric, label and environment variable; this page holds the procedure and the dashboard queries, which the docs do not have. Every page of https://hotpath.rs is served as markdown when requested with an `Accept: text/markdown` header:
+The hotpath docs are the reference for every metric, label and environment variable; this page holds the procedure and the dashboard queries, which the docs do not have. Every docs page of https://hotpath.rs has a markdown version at the same URL with `.md` appended:
 
 ```bash
-curl -fsSL -H 'Accept: text/markdown' https://hotpath.rs/prometheus_grafana
+curl -fsSL https://hotpath.rs/prometheus_grafana.md
 ```
 
-Fetch https://hotpath.rs/prometheus_grafana before building the dashboard, and check every metric and label name a panel uses against its "Available metrics" tables instead of relying on memory. Keep `-fsSL` and the header. If a fetch fails, stop and tell the user which URL could not be retrieved; do not continue from memory. A `#fragment` is not sent to the server: fetch the whole page and find the heading.
+Fetch https://hotpath.rs/prometheus_grafana.md before building the dashboard, and check every metric and label name a panel uses against its "Available metrics" tables instead of relying on memory. Keep `-fsSL` and the `.md` suffix. If a fetch fails, stop and tell the user which URL could not be retrieved; do not continue from memory. A `#fragment` is not sent to the server: fetch the whole page and find the heading.
 
 The docs describe the latest hotpath release, `{{HOTPATH_RELEASE_TAG}}` (the crate version is the tag without its `v`). Check the installed version in `Cargo.lock`:
 
@@ -31,10 +31,10 @@ The docs describe the latest hotpath release, `{{HOTPATH_RELEASE_TAG}}` (the cra
 
 | Page | Covers |
 |---|---|
-| https://hotpath.rs/prometheus_grafana | metrics endpoint, scrape config, native and classic histogram queries, time sampling, every metric family with its labels, exporter environment variables |
-| https://hotpath.rs/axum_tracing | route scoping, behind every per-route panel |
-| https://hotpath.rs/profiling_overhead | time sampling, behind the profiling overhead panel |
-| https://hotpath.rs/tokio_runtime | Tokio metrics and which need `tokio_unstable` |
+| https://hotpath.rs/prometheus_grafana.md | metrics endpoint, scrape config, native and classic histogram queries, time sampling, every metric family with its labels, exporter environment variables |
+| https://hotpath.rs/axum_tracing.md | route scoping, behind every per-route panel |
+| https://hotpath.rs/profiling_overhead.md | time sampling, behind the profiling overhead panel |
+| https://hotpath.rs/tokio_runtime.md | Tokio metrics and which need `tokio_unstable` |
 
 ## Steps
 
@@ -67,7 +67,7 @@ curl -s http://127.0.0.1:6772/metrics | grep -v '^#' | cut -d'{' -f1 | sort -u
 
 Do not start the app or change its configuration for this; when the endpoint is not reachable, rely on the code inspection alone.
 
-Every query below assumes **native histograms**: `histogram_sum()`, `histogram_count()` and `histogram_quantile()` on the bare metric name. If the user says their Prometheus stores classic histograms, rewrite every histogram query to the classic form, as "Classic histogram queries" in https://hotpath.rs/prometheus_grafana shows.
+Every query below assumes **native histograms**: `histogram_sum()`, `histogram_count()` and `histogram_quantile()` on the bare metric name. If the user says their Prometheus stores classic histograms, rewrite every histogram query to the classic form, as "Classic histogram queries" in https://hotpath.rs/prometheus_grafana.md shows.
 
 ### 3. Build the dashboard
 
@@ -292,7 +292,7 @@ sort_desc(
 )
 ```
 
-Functions listed here are candidates for removing `#[hotpath::measure]` or enabling time sampling (https://hotpath.rs/profiling_overhead).
+Functions listed here are candidates for removing `#[hotpath::measure]` or enabling time sampling (https://hotpath.rs/profiling_overhead.md).
 
 ### 4. Validate the dashboard
 

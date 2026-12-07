@@ -10,20 +10,22 @@ allowed-tools: Bash, Read, Edit, Write, Glob, Grep
 
 ## Fetching the docs
 
-Every page of https://hotpath.rs is served as markdown with an `Accept: text/markdown` header, which costs far fewer tokens than HTML:
+Every docs page of https://hotpath.rs has a markdown version at the same URL with `.md` appended, which costs far fewer tokens than HTML (`/index.md` for the home page):
 
 ```bash
-curl -fsSL -H 'Accept: text/markdown' https://hotpath.rs/functions
+curl -fsSL https://hotpath.rs/functions.md
 ```
 
-- Pages under `/agent/` are step-by-step procedures, markdown only. When a task routes to one, fetch it and follow it.
+- The routing table below lists page paths: append `.md` to fetch one (`/` becomes `/index.md`).
+- Pages under `/agent/` are step-by-step procedures, already markdown: fetch them as listed, without `.md`. When a task routes to one, fetch it and follow it.
 - If a fetch fails, stop and tell the user which URL failed; do not guess the API.
 - A `#fragment` is not sent to the server: fetch the whole page and find the heading.
 - Fetch only the pages the task needs, each once. Follow a link from a page only when you need the detail it points to.
+- For a task the table does not cover, https://hotpath.rs/llms.txt lists every page.
 
 ## Routing
 
-Paths are relative to https://hotpath.rs. Fetch the pages listed for the task, plus the page of any other subsystem it touches.
+Paths are relative to https://hotpath.rs (append `.md` to docs pages, not to `/agent/` ones). Fetch the pages listed for the task, plus the page of any other subsystem it touches.
 
 **Setup and profiling**
 
