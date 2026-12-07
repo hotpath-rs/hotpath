@@ -5,7 +5,7 @@
 The quickest way to set up hotpath is to let your own AI coding agent do it. Paste this prompt into Claude Code, Codex, OpenCode, Cursor or any other coding agent, inside your project repo:
 
 ```text
-Set up hotpath-rs profiling in this Rust project using the instructions at https://hotpath.rs/agent/setup
+Set up hotpath-rs profiling in this Rust project using the instructions at https://hotpath.rs/agent/setup.md
 ```
 
 The agent inspects your project, including workspaces and any existing hotpath setup, adds the feature-gated dependency, instruments `main` and a small starting set of hot functions, channels and locks, and verifies that everything compiles with profiling enabled and disabled. When the project has a workload that exits, it runs it and shows you the first report. It then explains how to run profiling and the live TUI. It finally asks once whether to optionally set up [hotpath-cloud](cloud_docs.md) to benchmark pull requests in CI.

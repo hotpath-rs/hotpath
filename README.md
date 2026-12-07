@@ -18,7 +18,7 @@ ssh demo.hotpath.rs
 Or let your AI coding agent set up profiling, paste into Claude Code, Codex, OpenCode or Cursor:
 
 ```
-Set up hotpath-rs profiling in this Rust project using the instructions at https://hotpath.rs/agent/setup
+Set up hotpath-rs profiling in this Rust project using the instructions at https://hotpath.rs/agent/setup.md
 ```
 
 [hotpath-rs](https://hotpath.rs) is an easy-to-configure Rust performance profiling toolkit that shows exactly where your code spends time, burns CPU, and allocates memory.
@@ -79,7 +79,7 @@ https://github.com/user-attachments/assets/2e890417-2b43-4b1b-8657-a5ef3b458153
 The quickest way to set up hotpath is to let your own AI coding agent do it. Paste this prompt into Claude Code, Codex, OpenCode, Cursor or any other coding agent, inside your project repo:
 
 ```text
-Set up hotpath-rs profiling in this Rust project using the instructions at https://hotpath.rs/agent/setup
+Set up hotpath-rs profiling in this Rust project using the instructions at https://hotpath.rs/agent/setup.md
 ```
 
 The agent inspects your project, including workspaces and any existing hotpath setup, adds the feature-gated dependency, instruments `main` and a small starting set of hot functions, channels and locks, and verifies that everything compiles with profiling enabled and disabled. When the project has a workload that exits, it runs it and shows you the first report; it does not start long-running servers just to get one. It then explains how to run profiling and the live TUI. It finally asks once whether to optionally set up [hotpath-cloud](https://hotpath.rs/cloud) to benchmark pull requests in CI.

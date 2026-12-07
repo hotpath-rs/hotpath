@@ -65,7 +65,7 @@ pub(crate) struct HPArgs {
 
 pub(crate) const INIT_DEPRECATED_MESSAGE: &str = "Paste the following prompt to your coding agent to configure the library:
 
-Set up hotpath-rs profiling in this Rust project using the instructions at https://hotpath.rs/agent/setup";
+Set up hotpath-rs profiling in this Rust project using the instructions at https://hotpath.rs/agent/setup.md";
 
 #[cfg(not(feature = "cloud"))]
 pub(crate) const CLOUD_FEATURE_HINT: &str =
