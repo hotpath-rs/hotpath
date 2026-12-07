@@ -2,8 +2,8 @@
 
 use std::collections::HashMap;
 use std::future::Future;
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::{sync::Arc, sync::LazyLock, sync::Mutex, sync::OnceLock, time::Duration};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::{sync::LazyLock, sync::OnceLock, time::Duration};
 
 use crossbeam_channel::{bounded, Sender};
 
@@ -25,7 +25,7 @@ pub(crate) mod sink;
 cfg_if::cfg_if! {
     if #[cfg(feature = "hotpath-alloc")] {
         pub(crate) mod alloc;
-        pub(crate) use alloc::state::{FunctionsState, Measurement};
+        pub(crate) use alloc::state::Measurement;
         pub(crate) use alloc::guard::AsyncAllocBridge;
         pub use alloc::guard::{MeasurementGuardAsync, MeasurementGuardSync};
         pub(crate) use alloc::guard::MeasurementGuardSyncWithLog;
@@ -33,7 +33,7 @@ cfg_if::cfg_if! {
         pub use alloc::guard::MeasurementGuardAsyncWithLog;
     } else {
         pub(crate) mod timing;
-        pub(crate) use timing::state::{FunctionsState, Measurement};
+        pub(crate) use timing::state::Measurement;
         #[derive(Default)]
         pub(crate) struct AsyncAllocBridge;
         impl AsyncAllocBridge {
@@ -402,12 +402,9 @@ where
     }
 }
 
-/// The live guard's functions state; `Some` while a guard exists, so a second
-/// guard is refused. Initialized by the first guard: `get().is_none()` means
-/// no guard was ever created.
-pub(crate) static FUNCTIONS_STATE: OnceLock<
-    Mutex<Option<Arc<crate::lib_on::MetaRwLock<FunctionsState>>>>,
-> = OnceLock::new();
+/// Set by the first guard, so `get().is_none()` means no guard was ever
+/// created; the flag is `true` while a guard is alive.
+pub(crate) static GUARD_ALIVE: OnceLock<AtomicBool> = OnceLock::new();
 
 pub(crate) static FUNCTIONS_QUERY_TX: OnceLock<crossbeam_channel::Sender<FunctionsQuery>> =
     OnceLock::new();

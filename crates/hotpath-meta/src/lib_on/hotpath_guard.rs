@@ -2,7 +2,8 @@ use crate::instant::Instant;
 use crossbeam_channel::{bounded, unbounded, Select};
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
-use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, LazyLock, Mutex, RwLock};
 use std::thread;
 
 pub(crate) static CONFIGURED_PERCENTILES: std::sync::OnceLock<Vec<f64>> =
@@ -175,7 +176,7 @@ use crate::output_on::{
 
 #[cfg(feature = "hotpath-prometheus-meta")]
 use crate::functions::RawFunctionTiming;
-use crate::functions::{FunctionsQuery, Measurement, FUNCTIONS_QUERY_TX, FUNCTIONS_STATE};
+use crate::functions::{FunctionsQuery, Measurement, FUNCTIONS_QUERY_TX, GUARD_ALIVE};
 use crate::lib_on::report;
 use crate::lib_on::report::apply_limit;
 use crate::shared::{Section, SectionsMode};
@@ -603,15 +604,22 @@ impl HotpathGuard {
         let percentiles = percentiles.to_vec();
         let _ = CONFIGURED_PERCENTILES.set(percentiles.clone());
 
-        let functions_state = FUNCTIONS_STATE.get_or_init(|| Mutex::new(None));
-
-        if functions_state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .is_some()
+        let guard_alive = GUARD_ALIVE.get_or_init(AtomicBool::default);
+        if guard_alive
+            .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
         {
             panic!("More than one _hotpath guard cannot be alive at the same time.");
         }
+
+        /// Releases the claimed flag if construction unwinds before returning.
+        struct ReleaseOnUnwind(&'static AtomicBool);
+        impl Drop for ReleaseOnUnwind {
+            fn drop(&mut self) {
+                self.0.store(false, Ordering::Release);
+            }
+        }
+        let release_on_unwind = ReleaseOnUnwind(guard_alive);
 
         let (query_tx, query_rx) = unbounded::<FunctionsQuery>();
         let (shutdown_tx, shutdown_rx) = bounded::<()>(1);
@@ -852,9 +860,6 @@ impl HotpathGuard {
             })
             .expect("Failed to spawn hotpath-meta-worker thread");
 
-        *functions_state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(Arc::clone(&state_arc));
         set_measurements_active(true);
 
         crate::lib_on::START_TIME.get_or_init(Instant::now);
@@ -894,6 +899,7 @@ impl HotpathGuard {
         #[cfg(feature = "hotpath-callgrind-meta")]
         crate::functions::callgrind::start_session();
 
+        std::mem::forget(release_on_unwind);
         Self {
             state: Arc::clone(&state_arc),
             format,
@@ -1842,10 +1848,8 @@ impl Drop for HotpathGuard {
             }
         }
 
-        if let Some(functions_state) = FUNCTIONS_STATE.get() {
-            *functions_state
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner) = None;
+        if let Some(guard_alive) = GUARD_ALIVE.get() {
+            guard_alive.store(false, Ordering::Release);
         }
 
         if let Some(e) = &merge_error {

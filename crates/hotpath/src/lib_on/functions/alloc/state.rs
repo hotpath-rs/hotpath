@@ -465,7 +465,7 @@ pub(crate) fn process_measurement(
     }
 }
 
-use crate::lib_on::functions::FUNCTIONS_STATE;
+use crate::lib_on::functions::GUARD_ALIVE;
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn send_alloc_measurement(
@@ -500,7 +500,7 @@ pub(crate) fn send_alloc_measurement_with_log(
     tid: Option<u64>,
     result_log: Option<String>,
 ) {
-    if FUNCTIONS_STATE.get().is_none() {
+    if GUARD_ALIVE.get().is_none() {
         return;
     }
 
