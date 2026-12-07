@@ -1,3 +1,4 @@
+use crate::cmd::console::app::ThreadSort;
 use crate::cmd::console::views::common_styles;
 use crate::cmd::console::widgets::formatters::truncate_right;
 use hotpath::json::JsonThreadEntry;
@@ -37,7 +38,7 @@ pub(crate) fn render_threads_panel(
     table_state: &mut TableState,
     thread_position: usize,
     total_threads: usize,
-    sort_label: &str,
+    sort: Option<ThreadSort>,
     rss_bytes: Option<&str>,
     rss_bytes_max: Option<&str>,
     total_alloc_bytes: Option<&str>,
@@ -96,16 +97,24 @@ pub(crate) fn render_threads_panel(
     let available_width = table_area.width.saturating_sub(10);
     let thread_width = ((available_width as f32 * 0.16) as usize).max(10);
 
+    let sort_marker = |column: ThreadSort, name: &'static str| -> Cell<'static> {
+        if Some(column) == sort {
+            Cell::from(format!("{name} *"))
+        } else {
+            Cell::from(name)
+        }
+    };
+
     let header = Row::new(vec![
-        Cell::from("Thread"),
-        Cell::from("TID"),
-        Cell::from("Status"),
-        Cell::from("CPU %"),
-        Cell::from("Max %"),
-        Cell::from("Avg %"),
-        Cell::from("Alloc"),
-        Cell::from("Dealloc"),
-        Cell::from("Diff"),
+        sort_marker(ThreadSort::Name, "Thread"),
+        sort_marker(ThreadSort::Tid, "TID"),
+        sort_marker(ThreadSort::Status, "Status"),
+        sort_marker(ThreadSort::Cpu, "CPU %"),
+        sort_marker(ThreadSort::CpuMax, "Max %"),
+        sort_marker(ThreadSort::CpuAvg, "Avg %"),
+        sort_marker(ThreadSort::Alloc, "Alloc"),
+        sort_marker(ThreadSort::Dealloc, "Dealloc"),
+        sort_marker(ThreadSort::Diff, "Diff"),
     ])
     .style(common_styles::HEADER_STYLE_CYAN)
     .height(1);
@@ -165,7 +174,7 @@ pub(crate) fn render_threads_panel(
         Constraint::Percentage(15), // Diff
     ];
 
-    let title = format!(" Threads - CPU and memory metrics - sort: {sort_label} (s) ");
+    let title = " Threads - CPU usage and memory metrics. ";
     let table_block = Block::bordered()
         .title(format!(" [{}/{}] ", thread_position, total_threads))
         .title(Span::styled(title, common_styles::TITLE_STYLE_YELLOW))

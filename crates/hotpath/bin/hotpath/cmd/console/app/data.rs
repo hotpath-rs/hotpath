@@ -1,7 +1,7 @@
 //! Data management - fetching, updating, and transforming functions/data flow
 
 use crate::cmd::console::app::{
-    App, DataFlowLogs, DataFlowSubTab, FunctionsSubTab, IoSubTab, SelectedTab,
+    App, DataFlowLogs, DataFlowSubTab, FunctionsSubTab, IoSubTab, SelectedTab, ThreadSort,
 };
 use crate::cmd::console::events::{DataRequest, DataResponse};
 use hotpath::dev_logging::{trace, warn};
@@ -532,8 +532,9 @@ impl App {
             .and_then(|idx| self.threads.data.get(idx))
             .map(|thread| thread.os_tid);
 
-        self.thread_sort = self.thread_sort.next();
-        self.thread_sort.sort(&mut self.threads.data);
+        let sort = ThreadSort::next(self.thread_sort);
+        self.thread_sort = Some(sort);
+        sort.sort(&mut self.threads.data);
 
         if let Some(thread_tid) = selected_thread_tid {
             if let Some(index) = self
@@ -555,7 +556,9 @@ impl App {
             .map(|stat| stat.os_tid);
 
         self.threads = threads;
-        self.thread_sort.sort(&mut self.threads.data);
+        if let Some(sort) = self.thread_sort {
+            sort.sort(&mut self.threads.data);
+        }
         self.last_successful_fetch = Some(Instant::now());
         self.error_message = None;
 

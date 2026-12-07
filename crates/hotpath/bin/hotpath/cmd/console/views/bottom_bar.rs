@@ -13,6 +13,8 @@ const TOGGLE_LOGS_LABEL: &str = " | Toggle Logs ";
 const TOGGLE_LOGS_KEY: &str = "<o> ";
 const PAUSE_LABEL: &str = " | Pause ";
 const PAUSE_KEY: &str = "<p> ";
+const SORT_LABEL: &str = " | Sort ";
+const SORT_KEY: &str = "<s> ";
 const QUIT_LABEL: &str = " | Quit ";
 const QUIT_KEY: &str = "<q> ";
 const INSPECT_LABEL: &str = " | Inspect ";
@@ -38,13 +40,17 @@ pub(crate) fn render_help_bar(
 ) {
     let controls_line =
         if selected_tab == SelectedTab::Threads || selected_tab == SelectedTab::Runtime {
-            Line::from(vec![
-                NAV_KEYS_FULL.blue().bold(),
+            let mut spans = vec![NAV_KEYS_FULL.blue().bold()];
+            if selected_tab == SelectedTab::Threads {
+                spans.extend([SORT_LABEL.into(), SORT_KEY.blue().bold()]);
+            }
+            spans.extend([
                 PAUSE_LABEL.into(),
                 PAUSE_KEY.blue().bold(),
                 QUIT_LABEL.into(),
                 QUIT_KEY.blue().bold(),
-            ])
+            ]);
+            Line::from(spans)
         } else if selected_tab == SelectedTab::Io {
             match io_focus {
                 IoFocus::List => Line::from(vec![

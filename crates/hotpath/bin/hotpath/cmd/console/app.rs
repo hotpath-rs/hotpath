@@ -6,7 +6,7 @@ use hotpath::json::{
     JsonFutureLog, JsonFutureLogsList, JsonFuturesList, JsonHttpList, JsonHttpLog,
     JsonHttpLogsList, JsonIoList, JsonMutexesList, JsonRuntimeSnapshot, JsonRwLocksList,
     JsonServerList, JsonSqlList, JsonSqlLog, JsonSqlLogsList, JsonStreamLogsList, JsonStreamsList,
-    JsonThreadsList,
+    JsonThreadEntry, JsonThreadsList,
 };
 use hotpath::wrap::crossbeam_channel::{Receiver, Sender};
 use ratatui::layout::Rect;
@@ -31,64 +31,80 @@ pub(crate) enum SelectedTab {
     Runtime,
 }
 
-#[derive(Default, Clone, Copy, PartialEq, Eq)]
+/// Column the threads table is sorted by. `None` in `App::thread_sort` keeps
+/// the server's order (busiest threads first) until `s` is first pressed.
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ThreadSort {
-    #[default]
-    Cpu,
     Name,
+    Tid,
     Status,
+    Cpu,
+    CpuMax,
+    CpuAvg,
+    Alloc,
+    Dealloc,
+    Diff,
 }
 
 impl ThreadSort {
-    fn next(self) -> Self {
-        match self {
-            Self::Cpu => Self::Name,
-            Self::Name => Self::Status,
-            Self::Status => Self::Cpu,
+    /// Columns in the order the table lists them; `s` cycles through them.
+    const ORDER: [Self; 9] = [
+        Self::Name,
+        Self::Tid,
+        Self::Status,
+        Self::Cpu,
+        Self::CpuMax,
+        Self::CpuAvg,
+        Self::Alloc,
+        Self::Dealloc,
+        Self::Diff,
+    ];
+
+    fn next(current: Option<Self>) -> Self {
+        match current {
+            None => Self::ORDER[0],
+            Some(sort) => {
+                let idx = Self::ORDER.iter().position(|s| *s == sort).unwrap_or(0);
+                Self::ORDER[(idx + 1) % Self::ORDER.len()]
+            }
         }
     }
 
-    pub(crate) fn label(self) -> &'static str {
+    /// Text columns ascending, numeric columns descending with missing values
+    /// last; TID breaks ties.
+    fn sort(self, threads: &mut [JsonThreadEntry]) {
+        let percent = |value: &Option<String>| value.as_deref().and_then(hotpath::parse_percent);
+        let bytes = |value: &Option<String>| value.as_deref().and_then(hotpath::parse_bytes);
         match self {
-            Self::Cpu => "CPU",
-            Self::Name => "name",
-            Self::Status => "status",
-        }
-    }
-
-    fn sort(self, threads: &mut [hotpath::json::JsonThreadEntry]) {
-        match self {
-            Self::Cpu => threads.sort_by(|a, b| {
-                let a_cpu = parse_cpu_percent(a.cpu_percent.as_deref());
-                let b_cpu = parse_cpu_percent(b.cpu_percent.as_deref());
-                b_cpu
-                    .partial_cmp(&a_cpu)
-                    .unwrap_or(std::cmp::Ordering::Equal)
-                    .then_with(|| a.os_tid.cmp(&b.os_tid))
+            Self::Name => threads.sort_by_cached_key(|t| (t.name.to_lowercase(), t.os_tid)),
+            Self::Tid => threads.sort_by_key(|t| t.os_tid),
+            Self::Status => threads.sort_by_cached_key(|t| {
+                (
+                    !t.status.trim().eq_ignore_ascii_case("Running"),
+                    t.status.to_lowercase(),
+                    t.name.to_lowercase(),
+                    t.os_tid,
+                )
             }),
-            Self::Name => threads.sort_by(|a, b| {
-                a.name
-                    .to_lowercase()
-                    .cmp(&b.name.to_lowercase())
-                    .then_with(|| a.os_tid.cmp(&b.os_tid))
-            }),
-            Self::Status => threads.sort_by(|a, b| {
-                let a_running = a.status.trim().eq_ignore_ascii_case("Running");
-                let b_running = b.status.trim().eq_ignore_ascii_case("Running");
-                b_running
-                    .cmp(&a_running)
-                    .then_with(|| a.status.to_lowercase().cmp(&b.status.to_lowercase()))
-                    .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
-                    .then_with(|| a.os_tid.cmp(&b.os_tid))
+            Self::Cpu => sort_desc(threads, |t| percent(&t.cpu_percent)),
+            Self::CpuMax => sort_desc(threads, |t| percent(&t.cpu_percent_max)),
+            Self::CpuAvg => sort_desc(threads, |t| percent(&t.cpu_percent_avg)),
+            Self::Alloc => sort_desc(threads, |t| bytes(&t.alloc_bytes)),
+            Self::Dealloc => sort_desc(threads, |t| bytes(&t.dealloc_bytes)),
+            Self::Diff => sort_desc(threads, |t| {
+                t.mem_diff
+                    .as_deref()
+                    .and_then(hotpath::json::parse_bytes_signed)
             }),
         }
     }
 }
 
-fn parse_cpu_percent(value: Option<&str>) -> f64 {
-    value
-        .and_then(|value| value.trim().trim_end_matches('%').parse::<f64>().ok())
-        .unwrap_or(0.0)
+fn sort_desc<K: Ord>(threads: &mut [JsonThreadEntry], key: impl Fn(&JsonThreadEntry) -> Option<K>) {
+    threads.sort_by_cached_key(|t| {
+        let value = key(t);
+        (value.is_none(), std::cmp::Reverse(value), t.os_tid)
+    });
 }
 
 impl SelectedTab {
@@ -367,7 +383,7 @@ pub(crate) struct App {
     pub(crate) inspected_data_flow_log: Option<InspectedDataFlowLog>,
 
     pub(crate) threads: JsonThreadsList,
-    pub(crate) thread_sort: ThreadSort,
+    pub(crate) thread_sort: Option<ThreadSort>,
     pub(crate) threads_table_state: TableState,
 
     pub(crate) debug_stats: Vec<JsonDebugEntry>,
@@ -592,7 +608,7 @@ impl App {
                 total_dealloc_bytes: None,
                 alloc_dealloc_diff: None,
             },
-            thread_sort: ThreadSort::default(),
+            thread_sort: None,
             threads_table_state: TableState::default().with_selected(0),
             debug_stats: Vec::new(),
             debug_table_state: TableState::default().with_selected(0),
