@@ -84,6 +84,16 @@ pub mod tests {
             .stdout();
     }
 
+    // HOTPATH_METRICS_SERVER_OFF=true cargo run -p test-smol-async --example concurrent_guards --features hotpath
+    #[test]
+    fn test_concurrent_guard_creation_allows_one() {
+        let stdout = Example::new("test-smol-async", "concurrent_guards")
+            .features("hotpath")
+            .env("HOTPATH_METRICS_SERVER_OFF", "true")
+            .stdout();
+        assert!(stdout.contains("concurrent_guards ok"), "{stdout}");
+    }
+
     // HOTPATH_OUTPUT_FORMAT=json HOTPATH_REPORT=functions-timing,futures cargo run -p test-smol-async --example all_guards --features hotpath
     #[test]
     fn test_measure_impl_guards_json_hotpath() {
