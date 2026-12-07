@@ -10,16 +10,17 @@ allowed-tools: Bash, Read, Edit, Write, Glob, Grep
 
 ## Fetching the docs
 
-Every page of https://hotpath.rs is served as markdown with an `Accept: text/markdown` header, which costs far fewer tokens than HTML:
+Every docs page of https://hotpath.rs has a markdown version at the same URL with `.md` appended, which costs far fewer tokens than HTML (`/index.md` for the home page):
 
 ```bash
-curl -fsSL -H 'Accept: text/markdown' https://hotpath.rs/functions
+curl -fsSL https://hotpath.rs/functions.md
 ```
 
-- Pages under `/agent/` are step-by-step procedures, markdown only. When a task routes to one, fetch it and follow it.
+- Pages under `/agent/` are step-by-step procedures, already markdown, so they have no `.md` suffix. When a task routes to one, fetch it and follow it.
 - If a fetch fails, stop and tell the user which URL failed; do not guess the API.
 - A `#fragment` is not sent to the server: fetch the whole page and find the heading.
 - Fetch only the pages the task needs, each once. Follow a link from a page only when you need the detail it points to.
+- For a task the table does not cover, https://hotpath.rs/llms.txt lists every page.
 
 ## Routing
 
@@ -30,46 +31,46 @@ Paths are relative to https://hotpath.rs. Fetch the pages listed for the task, p
 | Task | Pages |
 |---|---|
 | Add hotpath to a project | `/agent/setup` |
-| Instrument functions, modules, `impl` blocks or code blocks | `/functions` |
-| Memory and allocations per function or thread, RSS, memory leaks; custom global allocator | `/memory_profiling` |
-| Profile async functions | `/functions`, `/data_flow` |
-| Use a guard instead of `#[hotpath::main]` (libraries, tests, benchmarks); report format, output, shutdown; live TUI | `/profiling_modes`, `/configuration` |
-| CPU time inside functions (samply) | `/cpu_profiling` |
-| Callgrind instruction counts, locally (including optimizing small functions, and macOS via an ARM64 Linux container) or in CI, alone or merged with native timing; missing or unstable counts | `/callgrind` (+ `/ci_integration` "Troubleshooting" in CI) |
-| Reuse existing Criterion benchmarks (0.5 to 0.8), sync or async (`to_async`), for hotpath reports (fixed iterations, native, Callgrind, merged) | `/criterion`, `/callgrind` |
-| Threads | `/threads` |
-| Channels, streams, futures | `/data_flow` |
-| Lock contention | `/locks` |
-| SQL queries, N+1 | `/sql_tracing` (+ `/axum_tracing` for per-route counts) |
-| Outbound HTTP (reqwest, ureq) | `/http_tracing` |
-| axum server, per-route time or memory | `/axum_tracing` |
-| File, socket, compression or other byte-level I/O | `/io_tracing` |
-| Tokio runtime metrics | `/tokio_runtime` |
-| Debug values, custom gauges | `/debug` |
-| Overhead, sampling, running in production | `/profiling_overhead`, `/faq`, `/configuration` |
-| Environment variables | `/configuration` |
+| Instrument functions, modules, `impl` blocks or code blocks | `/functions.md` |
+| Memory and allocations per function or thread, RSS, memory leaks; custom global allocator | `/memory_profiling.md` |
+| Profile async functions | `/functions.md`, `/data_flow.md` |
+| Use a guard instead of `#[hotpath::main]` (libraries, tests, benchmarks); report format, output, shutdown; live TUI | `/profiling_modes.md`, `/configuration.md` |
+| CPU time inside functions (samply) | `/cpu_profiling.md` |
+| Callgrind instruction counts, locally (including optimizing small functions, and macOS via an ARM64 Linux container) or in CI, alone or merged with native timing; missing or unstable counts | `/callgrind.md` (+ `/ci_integration.md` "Troubleshooting" in CI) |
+| Reuse existing Criterion benchmarks (0.5 to 0.8), sync or async (`to_async`), for hotpath reports (fixed iterations, native, Callgrind, merged) | `/criterion.md`, `/callgrind.md` |
+| Threads | `/threads.md` |
+| Channels, streams, futures | `/data_flow.md` |
+| Lock contention | `/locks.md` |
+| SQL queries, N+1 | `/sql_tracing.md` (+ `/axum_tracing.md` for per-route counts) |
+| Outbound HTTP (reqwest, ureq) | `/http_tracing.md` |
+| axum server, per-route time or memory | `/axum_tracing.md` |
+| File, socket, compression or other byte-level I/O | `/io_tracing.md` |
+| Tokio runtime metrics | `/tokio_runtime.md` |
+| Debug values, custom gauges | `/debug.md` |
+| Overhead, sampling, running in production | `/profiling_overhead.md`, `/faq.md`, `/configuration.md` |
+| Environment variables | `/configuration.md` |
 
 **hotpath-cloud**
 
 | Task | Pages |
 |---|---|
-| What hotpath-cloud is, how it works, pricing | `/cloud`, `/cloud_faq` |
+| What hotpath-cloud is, how it works, pricing | `/cloud.md`, `/cloud_faq.md` |
 | Set up hotpath-cloud CI for pull requests, including CPU regression checks with instruction counts | `/agent/init_cloud` |
-| Change an existing hotpath-cloud benchmark's profiling mode | `/ci_integration` ("Profiling modes"), `/regression_policy` |
-| Edit or validate `hotpath/policy.toml` | `/regression_policy` |
-| Absolute performance budgets | `/performance_budgets`, `/regression_policy` |
+| Change an existing hotpath-cloud benchmark's profiling mode | `/ci_integration.md` ("Profiling modes"), `/regression_policy.md` |
+| Edit or validate `hotpath/policy.toml` | `/regression_policy.md` |
+| Absolute performance budgets | `/performance_budgets.md`, `/regression_policy.md` |
 | Read a pull request comment, wait for a benchmark, fix a regression or broken budget | `/agent/cloud_cli` (+ the page of the regressed subsystem) |
-| `hotpath cloud` CLI reference | `/agents_cli` |
-| Data access, retention, outages, terms | `/cloud_faq`, `/terms` |
+| `hotpath cloud` CLI reference | `/agents_cli.md` |
+| Data access, retention, outages, terms | `/cloud_faq.md`, `/terms.md` |
 
 **Observability and general**
 
 | Task | Pages |
 |---|---|
-| Prometheus metrics | `/prometheus_grafana` |
+| Prometheus metrics | `/prometheus_grafana.md` |
 | Grafana dashboard | `/agent/init_grafana` |
-| Query live metrics over MCP | `/mcp` |
-| What hotpath can do, troubleshooting, FAQ | `/`, `/faq` |
+| Query live metrics over MCP | `/mcp.md` |
+| What hotpath can do, troubleshooting, FAQ | `/index.md`, `/faq.md` |
 
 ## Rules
 

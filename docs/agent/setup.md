@@ -6,10 +6,10 @@ The goal is a small, working setup that produces a useful report, not full cover
 
 ## Documentation
 
-The hotpath docs are the reference for every macro, cargo feature and caveat; this page only holds the procedure. Every page of https://hotpath.rs is served as markdown with an `Accept: text/markdown` header:
+The hotpath docs are the reference for every macro, cargo feature and caveat; this page only holds the procedure. Every docs page of https://hotpath.rs has a markdown version at the same URL with `.md` appended:
 
 ```bash
-curl -fsSL -H 'Accept: text/markdown' https://hotpath.rs/functions
+curl -fsSL https://hotpath.rs/functions.md
 ```
 
 Fetch a page only when the project uses what it covers, fetch it once and reuse it in later steps, and follow it instead of relying on memory. If a fetch fails, stop and tell the user which URL could not be retrieved; do not guess the API. A `#fragment` is not sent to the server: fetch the whole page and find the heading.
@@ -37,7 +37,7 @@ The docs describe the latest hotpath release, `{{HOTPATH_RELEASE_TAG}}` (the cra
 
 ### 2. Add the dependency and features
 
-Docs: https://hotpath.rs/docs (basic setup), plus the page of each integration you picked in step 1 for its cargo feature.
+Docs: https://hotpath.rs/docs.md (basic setup), plus the page of each integration you picked in step 1 for its cargo feature.
 
 Add `hotpath` to the target crate (`cargo add hotpath -p <crate>` for a new dependency) and a feature passthrough:
 
@@ -51,7 +51,7 @@ Enable on the dependency only the extra hotpath features (`tokio`, a channel, lo
 
 ### 3. Initialize profiling
 
-Docs: https://hotpath.rs/functions, https://hotpath.rs/profiling_modes, https://hotpath.rs/memory_profiling (allocation tracking and custom allocators).
+Docs: https://hotpath.rs/functions.md, https://hotpath.rs/profiling_modes.md, https://hotpath.rs/memory_profiling.md (allocation tracking and custom allocators).
 
 - Put `#[hotpath::main]` on `main`, with defaults. With tokio, `#[tokio::main]` comes first (above it).
 - Criterion benchmarks converted in step 5 need neither: their `criterion_main!` creates the guard and installs the tracking allocator. A library whose only workload is such benchmarks needs nothing in this step.
@@ -60,17 +60,17 @@ Docs: https://hotpath.rs/functions, https://hotpath.rs/profiling_modes, https://
 
 ### 4. Instrument a starting set
 
-Docs: https://hotpath.rs/functions, plus the page of each integration you add:
+Docs: https://hotpath.rs/functions.md, plus the page of each integration you add:
 
 | Integration | Page |
 |---|---|
-| channels, streams, futures | https://hotpath.rs/data_flow |
-| `Mutex`, `RwLock` | https://hotpath.rs/locks |
-| byte-level I/O | https://hotpath.rs/io_tracing |
-| SQL queries | https://hotpath.rs/sql_tracing |
-| HTTP clients | https://hotpath.rs/http_tracing |
-| axum server | https://hotpath.rs/axum_tracing |
-| Tokio runtime metrics | https://hotpath.rs/tokio_runtime |
+| channels, streams, futures | https://hotpath.rs/data_flow.md |
+| `Mutex`, `RwLock` | https://hotpath.rs/locks.md |
+| byte-level I/O | https://hotpath.rs/io_tracing.md |
+| SQL queries | https://hotpath.rs/sql_tracing.md |
+| HTTP clients | https://hotpath.rs/http_tracing.md |
+| axum server | https://hotpath.rs/axum_tracing.md |
+| Tokio runtime metrics | https://hotpath.rs/tokio_runtime.md |
 
 - Put `#[hotpath::measure]` on a handful of hot paths: request handlers, worker loops, parsing and serialization, I/O-heavy functions. Skip trivial getters. Use `#[hotpath::measure_all]` only where most functions of a module or `impl` block matter.
 - Add only the integrations on the paths you instrumented, configured exactly as their pages say. Skip anything the docs do not support.
@@ -81,12 +81,12 @@ Docs: https://hotpath.rs/functions, plus the page of each integration you add:
 
 Skip this if step 1 found no Criterion benchmarks, or all of them already import from `hotpath::criterion`.
 
-Docs: https://hotpath.rs/criterion.
+Docs: https://hotpath.rs/criterion.md.
 
 Existing Criterion benchmarks are usually the best workload a project has: they already drive its hot code with fixed inputs. hotpath's Criterion adapter makes each of them produce a fixed-iteration hotpath report (function timing, allocations, and Callgrind instruction counts, locally or for hotpath-cloud), while `cargo bench` keeps behaving exactly as before. Convert the benchmark files that exercise the code the user cares about (ask which when it is not obvious), not every file; offer to convert the remaining compatible ones separately:
 
 - The adapter supports only the Criterion versions the docs list, each behind its own cargo feature (`criterion-0-5`, `criterion-0-6`, `criterion-0-7` or `criterion-0-8` for 0.5 to 0.8); enable the one matching the project's `criterion` version. With another `criterion` version, do not change it yourself: tell the user the adapter needs the supported version and convert only if they agree to the upgrade.
-- Enable the adapter's cargo feature on a `hotpath` entry in the `[dev-dependencies]` of the crate that owns the benchmarks, next to its regular `hotpath` dependency and its `criterion` dev-dependency, so Criterion stays out of the application's build; add the `hotpath` and `hotpath-alloc` passthroughs (step 2) if that crate lacks them. Add a `hotpath-callgrind` passthrough only when the user wants instruction counts (https://hotpath.rs/callgrind), which work locally without hotpath-cloud; leave `hotpath-cloud` to the hotpath-cloud setup.
+- Enable the adapter's cargo feature on a `hotpath` entry in the `[dev-dependencies]` of the crate that owns the benchmarks, next to its regular `hotpath` dependency and its `criterion` dev-dependency, so Criterion stays out of the application's build; add the `hotpath` and `hotpath-alloc` passthroughs (step 2) if that crate lacks them. Add a `hotpath-callgrind` passthrough only when the user wants instruction counts (https://hotpath.rs/callgrind.md), which work locally without hotpath-cloud; leave `hotpath-cloud` to the hotpath-cloud setup.
 - When the benchmarks live in a different package than the instrumented code (a separate benchmarks crate in a workspace), each of the benchmark crate's hotpath features must also enable the same feature of every instrumented workspace dependency, for example `hotpath = ["hotpath/hotpath", "my-library/hotpath"]` and `hotpath-alloc = ["hotpath", "hotpath/hotpath-alloc", "my-library/hotpath-alloc"]`. Otherwise the run reports only the adapter's own rows.
 - In each benchmark file you convert, switch the imports exactly as the docs say, including the `config = ...` form of `criterion_group!`, helper functions typed with `criterion::Bencher` or `criterion::AsyncBencher`, and the `allocator = ...` argument of `criterion_main!` when the benchmark or the benchmarked crate already has a global allocator. Change only the imports and what the docs require; never change what a benchmark measures.
 - Async benchmarks (`b.to_async(executor)`) convert the same way: keep the executor and the `criterion` feature that provides it (for example `async_tokio`), and change only the imports.
@@ -111,13 +111,13 @@ cargo check                       # feature off
 cargo check --features hotpath    # feature on
 ```
 
-Then run the workload from step 1 with `--features hotpath`; the report prints when the program exits normally. Do not start a long-running server or anything that needs missing infrastructure just to get a report: skip the run and say so (a server can be watched live in the TUI, see https://hotpath.rs/profiling_modes). If a build or run fails, fix it or report the error; never present a failed step as done.
+Then run the workload from step 1 with `--features hotpath`; the report prints when the program exits normally. Do not start a long-running server or anything that needs missing infrastructure just to get a report: skip the run and say so (a server can be watched live in the TUI, see https://hotpath.rs/profiling_modes.md). If a build or run fails, fix it or report the error; never present a failed step as done.
 
 ### 7. Report and offer next steps
 
 State which of these you reached: both builds compile, instrumentation is in place, a report was produced (show its key lines). Then explain what you instrumented, which features you added, the exact command to profile (`--features hotpath`, or `hotpath-alloc` for allocations), which Criterion benchmarks you converted (with the command to profile one) or left on plain Criterion and why, what you left out, and one concrete next step. hotpath can stay a regular, non-optional dependency.
 
-Also explain in 1-3 sentences how to watch the running program in the optional live TUI, following "Live TUI dashboard" in https://hotpath.rs/profiling_modes: give its install and launch commands, then the project's own profiling command (with `-p`, `--bin` or `--example`) to run in a second terminal. Say that static reports work without it, and do not install or launch the TUI unless the user asks.
+Also explain in 1-3 sentences how to watch the running program in the optional live TUI, following "Live TUI dashboard" in https://hotpath.rs/profiling_modes.md: give its install and launch commands, then the project's own profiling command (with `-p`, `--bin` or `--example`) to run in a second terminal. Say that static reports work without it, and do not install or launch the TUI unless the user asks.
 
 #### Offer hotpath-cloud
 
@@ -125,7 +125,7 @@ Skip this if https://hotpath.rs/agent/init_cloud sent you here (return to it), i
 
 > Local profiling is set up and works without anything else. Would you also like hotpath-cloud? It benchmarks every pull request in GitHub Actions and comments on regressions against your default branch; free for public repositories. It adds a workflow and a policy file, and CI uploads reports to hotpath.rs.
 
-If the user agrees, fetch https://hotpath.rs/agent/init_cloud and follow it. Otherwise do not bring it up again. Configure no CI, install no GitHub App and upload nothing without consent. For pricing or data questions, fetch https://hotpath.rs/cloud_faq.
+If the user agrees, fetch https://hotpath.rs/agent/init_cloud and follow it. Otherwise do not bring it up again. Configure no CI, install no GitHub App and upload nothing without consent. For pricing or data questions, fetch https://hotpath.rs/cloud_faq.md.
 
 #### Recommend the agent skill
 
