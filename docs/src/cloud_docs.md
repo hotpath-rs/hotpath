@@ -30,7 +30,7 @@ The GitHub App asks for minimal permissions: **no access to your source code**, 
 Paste this prompt into your coding agent, inside your project repo:
 
 ```text
-Set up hotpath-cloud CI integration in this Rust project using the instructions at https://hotpath.rs/agent/init_cloud
+Set up hotpath-cloud CI integration in this Rust project using the instructions at https://hotpath.rs/agent/init_cloud.md
 ```
 
 If the project does not use hotpath yet, the agent sets up profiling first. It then picks a benchmark with a fixed workload (asking you when the choice is not obvious), adds the `hotpath-cloud` feature, a [regression policy](regression_policy.md), a GitHub Actions workflow, and runs the benchmark locally to verify the report. For public repositories, it asks whether to benchmark pull requests from forks, which need a [separate setup](ci_integration.md#pull-requests-from-forks).
