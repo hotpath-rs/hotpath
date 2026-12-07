@@ -1,7 +1,7 @@
 //! Data management - fetching, updating, and transforming functions/data flow
 
 use crate::cmd::console::app::{
-    App, DataFlowLogs, DataFlowSubTab, FunctionsSubTab, IoSubTab, SelectedTab,
+    App, DataFlowLogs, DataFlowSubTab, FunctionsSubTab, IoSubTab, SelectedTab, ThreadSort,
 };
 use crate::cmd::console::events::{DataRequest, DataResponse};
 use hotpath::dev_logging::{trace, warn};
@@ -525,6 +525,29 @@ impl App {
 
     // Threads methods
 
+    pub(crate) fn cycle_thread_sort(&mut self) {
+        let selected_thread_tid = self
+            .threads_table_state
+            .selected()
+            .and_then(|idx| self.threads.data.get(idx))
+            .map(|thread| thread.os_tid);
+
+        let sort = ThreadSort::next(self.thread_sort);
+        self.thread_sort = Some(sort);
+        sort.sort(&mut self.threads.data);
+
+        if let Some(thread_tid) = selected_thread_tid {
+            if let Some(index) = self
+                .threads
+                .data
+                .iter()
+                .position(|thread| thread.os_tid == thread_tid)
+            {
+                self.threads_table_state.select(Some(index));
+            }
+        }
+    }
+
     pub(crate) fn update_threads(&mut self, threads: JsonThreadsList) {
         let selected_thread_tid = self
             .threads_table_state
@@ -533,6 +556,9 @@ impl App {
             .map(|stat| stat.os_tid);
 
         self.threads = threads;
+        if let Some(sort) = self.thread_sort {
+            sort.sort(&mut self.threads.data);
+        }
         self.last_successful_fetch = Some(Instant::now());
         self.error_message = None;
 
