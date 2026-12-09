@@ -258,4 +258,4 @@ just test_all
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under the MIT License.
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in hotpath by you, as defined in the Apache-2.0 license, shall be dual licensed under the MIT License and the Apache License, Version 2.0, without any additional terms or conditions.

@@ -227,3 +227,12 @@ Read the [complete guide to profiling Rust applications](https://hotpath.rs/blog
 [hotpath-cloud](https://hotpath.rs/cloud) turns profiling data into automated performance reviews for Rust pull requests.
 
 Detect performance regressions before they ship by comparing CPU instruction counts, memory allocations, execution times, and SQL queries across PRs. Define performance budgets, get actionable feedback directly in GitHub, and investigate regressions using AI coding agents.
+
+## License
+
+Licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+- MIT license ([LICENSE-MIT](LICENSE-MIT))
+
+at your option.
