@@ -23,15 +23,10 @@ allow = [
     "CC0-1.0",
     "Unlicense",
     "CDLA-Permissive-2.0",
+    "PostgreSQL",
 ]
 
-# Workspace crates that are never published (test-*, meta copies) are not checked.
+# Workspace crates marked `publish = false` (the test-* crates) are not checked themselves;
+# their dependencies and all published hotpath crates are.
 [licenses.private]
 ignore = true
-
-# Licenses outside the allow list, permitted only for crates that never ship
-# in a published hotpath crate.
-[[licenses.exceptions]]
-# diesel postgres backend, used only by the test-diesel crate
-crate = "pq-src"
-allow = ["PostgreSQL"]

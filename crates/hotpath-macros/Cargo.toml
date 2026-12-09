@@ -6,7 +6,7 @@ repository = "https://github.com/hotpath-rs/hotpath"
 homepage = "https://hotpath.rs"
 description = "One profiler for CPU, time, memory, SQL, and async code - quickly find and debug performance bottlenecks. Proc macros crate."
 readme = "../../README.md"
-license = "MIT OR Apache-2.0"
+license = "MIT"
 categories = ["development-tools"]
 
 [features]
