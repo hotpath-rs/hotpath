@@ -213,6 +213,14 @@ cargo clippy --all --features "hotpath-alloc" -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc -p hotpath --no-deps --features hotpath-alloc
 ```
 
+### Dependency licenses
+
+The allowed licenses are listed in `deny.toml` (requires `cargo-deny`):
+
+```bash
+cargo deny --all-features check licenses
+```
+
 ### Miri
 
 Checks the unsafe code in `hotpath-drain` (requires the nightly `miri` component: `rustup +nightly component add miri`):
