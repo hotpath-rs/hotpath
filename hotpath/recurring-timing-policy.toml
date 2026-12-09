@@ -1,13 +1,15 @@
 # Policy for `recurring-timing`, a series of `cloud-recurring-benchmark.yml`:
 # `benchmark_random` with every resource fast, or slow (3x) when a manual run
 # asks for it. Only function timing is judged, by a margin two fast runs never
-# reach, so only a requested slow run regresses.
+# reach, so only a requested slow run regresses. Not `fail_check`, so a
+# "Failures only" repository gets no issue comment for it.
 
 [functions]
 min_percent_total = 0.5
 
 [functions.timing]
 judged = true
+fail_check = false
 min_percent_change = 50
 metrics = ["avg", "total"]
 min_calls = 10

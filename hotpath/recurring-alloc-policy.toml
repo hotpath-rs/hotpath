@@ -1,13 +1,16 @@
 # Policy for `recurring-alloc`, a series of `cloud-recurring-benchmark.yml`:
 # `benchmark_random` with every resource fast, or slow (3x) when a manual run
 # asks for it. Only function allocations are judged, by a margin two fast runs
-# never reach, so only a requested slow run regresses.
+# never reach, so only a requested slow run regresses. `fail_check`, so a
+# "Failures only" repository gets an issue comment for it too; no `pr_check`,
+# so it never fails a check.
 
 [functions]
 min_percent_total = 0.5
 
 [functions.alloc]
 judged = true
+fail_check = true
 min_percent_change = 50
 metrics = ["avg", "total"]
 min_calls = 0
