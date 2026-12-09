@@ -9,7 +9,8 @@
 //!
 //! The draw is printed and attached to the report as `user_metadata`
 //! (`<resource>=fast|slow`), so a comment can be checked against the two
-//! reports it compares. `RANDOM_BENCHMARK_SEED=<u64>` replays a draw.
+//! reports it compares. `RANDOM_BENCHMARK_SEED=<u64>` replays a draw, and
+//! `RANDOM_BENCHMARK_SPEED=fast|slow` sets every resource instead.
 //!
 //! Run with:
 //!   cargo run --release -p test-axum --example benchmark_random --features hotpath-alloc
@@ -123,6 +124,19 @@ impl Plan {
                 .expect("clock before epoch")
                 .as_nanos() as u64,
         };
+        let forced = std::env::var("RANDOM_BENCHMARK_SPEED")
+            .ok()
+            .map(|v| match v.trim() {
+                "fast" => Speed::Fast,
+                "slow" => Speed::Slow,
+                other => panic!("RANDOM_BENCHMARK_SPEED must be fast or slow, not {other:?}"),
+            });
+        if let Some(speed) = forced {
+            return Self {
+                seed,
+                speeds: [speed; RESOURCES.len()],
+            };
+        }
         let mut state = seed;
         let speeds = std::array::from_fn(|_| {
             if splitmix64(&mut state) & 1 == 0 {
