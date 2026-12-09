@@ -1,0 +1,37 @@
+# License policy checked in CI by `cargo deny check licenses`.
+# Run locally with: cargo deny --all-features check licenses
+
+[graph]
+all-features = true
+# Dev-dependencies never ship, so they are not checked.
+exclude-dev = true
+
+[licenses]
+confidence-threshold = 0.93
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "0BSD",
+    "CC0-1.0",
+    "Unlicense",
+    "CDLA-Permissive-2.0",
+]
+
+# Workspace crates that are never published (test-*, meta copies) are not checked.
+[licenses.private]
+ignore = true
+
+# Licenses outside the allow list, permitted only for crates that never ship
+# in a published hotpath crate.
+[[licenses.exceptions]]
+# diesel postgres backend, used only by the test-diesel crate
+crate = "pq-src"
+allow = ["PostgreSQL"]

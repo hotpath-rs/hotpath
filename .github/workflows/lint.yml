@@ -11,7 +11,7 @@ on:
       - "dev_skills/**"
       - "skills/**"
       - "media/**"
-      - "LICENSE.txt"
+      - "LICENSE-*"
       - "cliff.toml"
       - "context7.json"
   pull_request:
@@ -34,6 +34,7 @@ jobs:
           cache-on-failure: true
       - uses: taiki-e/install-action@cargo-audit
       - uses: taiki-e/install-action@cargo-hack
+      - uses: taiki-e/install-action@cargo-deny
       - name: Fmt
         run: |
           cargo fmt --all --check
@@ -64,6 +65,9 @@ jobs:
             --each-feature \
             --exclude-features default,hotpath-meta,hotpath-alloc-meta,hotpath-mcp-meta,hotpath-prometheus-meta,dev,tui,cloud \
             -- -D warnings
+      - name: Licenses
+        run: |
+          cargo deny --all-features check licenses
       - name: Audit
         run: |
           cargo audit --ignore RUSTSEC-2026-0459
