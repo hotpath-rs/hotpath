@@ -6,7 +6,7 @@ description = "Hotpath meta - a version of hotpath used to profile the profiler 
 repository = "https://github.com/hotpath-rs/hotpath"
 homepage = "https://hotpath.rs"
 readme = "README.md"
-license = "MIT"
+license = "MIT OR Apache-2.0"
 categories = ["development-tools"]
 
 [[bin]]

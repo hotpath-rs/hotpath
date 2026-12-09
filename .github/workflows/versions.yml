@@ -16,7 +16,7 @@ on:
       - "dev_skills/**"
       - "skills/**"
       - "media/**"
-      - "LICENSE.txt"
+      - "**/LICENSE-*"
       - "cliff.toml"
       - "context7.json"
   pull_request:
