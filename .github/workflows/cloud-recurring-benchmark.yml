@@ -1,4 +1,4 @@
-name: Cloud recurring benchmark
+name: hotpath-cloud recurring benchmark
 
 on:
   schedule:
@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   upload:
-    name: cloud recurring benchmark (${{ matrix.benchmark }})
+    name: hotpath-cloud recurring benchmark (${{ matrix.benchmark }})
     if: github.repository == 'hotpath-rs/hotpath'
     runs-on: ubuntu-latest
     timeout-minutes: 20
