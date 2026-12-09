@@ -6,19 +6,19 @@ on:
   workflow_dispatch:
     inputs:
       slow:
-        description: Series run 3x slower than usual, to cause a regression
+        description: Function timing and/or allocations made 3x larger, to cause a regression
         type: choice
-        options: [none, recurring-timing, recurring-alloc, both]
+        options: [none, timing, alloc, both]
         default: none
 
 permissions: {}
 
-# Recurring regression checks: every run is compared with the previous run of
-# the same series (benchmark, branch, this workflow file). `benchmark_random`
-# runs with every resource fast, so consecutive runs agree; a manual run can
-# make one or both series slow to produce a known regression. Its two series
-# judge different families (`hotpath/recurring-*-policy.toml`) and share the
-# branch's recurring regression issue.
+# Recurring regression checks: every run of the `recurring` benchmark is
+# compared with the previous run of its series (branch and this workflow file).
+# `benchmark_random` runs with every resource fast, so consecutive runs agree;
+# a manual run can make function timing (`fail_check = false`) and/or
+# allocations (`fail_check = true`) 3x larger to produce a known regression
+# (`hotpath/recurring-policy.toml`).
 #
 # `HOTPATH_SCHEDULED` makes a manual run join the scheduled series.
 # A regression is a warning, never a failed job.
@@ -28,17 +28,13 @@ concurrency:
 
 jobs:
   upload:
-    name: hotpath-cloud recurring benchmark (${{ matrix.benchmark }})
+    name: hotpath-cloud recurring benchmark
     if: github.repository == 'hotpath-rs/hotpath'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
       id-token: write
-    strategy:
-      fail-fast: false
-      matrix:
-        benchmark: [recurring-timing, recurring-alloc]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -62,11 +58,11 @@ jobs:
       # after an accepted upload, so `test -s` also fails a skipped one.
       - name: Run benchmark and upload report
         env:
-          RANDOM_BENCHMARK_SPEED: ${{ (inputs.slow == matrix.benchmark || inputs.slow == 'both') && 'slow' || 'fast' }}
+          RANDOM_BENCHMARK_SPEED: ${{ inputs.slow || 'none' }}
           HOTPATH_SCHEDULED: "true"
           HOTPATH_UPLOAD: fail-on-error
           HOTPATH_UPLOAD_RESPONSE_PATH: ${{ github.workspace }}/upload-response.json
-          HOTPATH_BENCHMARK: ${{ matrix.benchmark }}
+          HOTPATH_BENCHMARK: recurring
           HOTPATH_USER_METADATA: runner=${{ runner.os }}-${{ runner.arch }},cpu=${{ steps.host.outputs.cpu }},image=${{ steps.host.outputs.image }},toolchain=stable,rustc=${{ steps.rustc.outputs.version }},profile=release
           HOTPATH_EXCLUDE_WRAPPER: "true"
           HOTPATH_OUTPUT_FORMAT: none

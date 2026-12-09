@@ -9,8 +9,9 @@
 //!
 //! The draw is printed and attached to the report as `user_metadata`
 //! (`<resource>=fast|slow`), so a comment can be checked against the two
-//! reports it compares. `RANDOM_BENCHMARK_SEED=<u64>` replays a draw, and
-//! `RANDOM_BENCHMARK_SPEED=fast|slow` sets every resource instead.
+//! reports it compares. `RANDOM_BENCHMARK_SEED=<u64>` replays a draw.
+//! `RANDOM_BENCHMARK_SPEED=none|timing|alloc|both` draws nothing instead:
+//! every resource is fast but the function timing and/or allocations named.
 //!
 //! Run with:
 //!   cargo run --release -p test-axum --example benchmark_random --features hotpath-alloc
@@ -124,18 +125,21 @@ impl Plan {
                 .expect("clock before epoch")
                 .as_nanos() as u64,
         };
-        let forced = std::env::var("RANDOM_BENCHMARK_SPEED")
-            .ok()
-            .map(|v| match v.trim() {
-                "fast" => Speed::Fast,
-                "slow" => Speed::Slow,
-                other => panic!("RANDOM_BENCHMARK_SPEED must be fast or slow, not {other:?}"),
-            });
-        if let Some(speed) = forced {
-            return Self {
-                seed,
-                speeds: [speed; RESOURCES.len()],
+        if let Ok(slow) = std::env::var("RANDOM_BENCHMARK_SPEED") {
+            let (timing, alloc) = match slow.trim() {
+                "none" => (false, false),
+                "timing" => (true, false),
+                "alloc" => (false, true),
+                "both" => (true, true),
+                other => panic!(
+                    "RANDOM_BENCHMARK_SPEED must be none, timing, alloc or both, not {other:?}"
+                ),
             };
+            let speed = |slow| if slow { Speed::Slow } else { Speed::Fast };
+            let mut speeds = [Speed::Fast; RESOURCES.len()];
+            speeds[Resource::FunctionsTiming as usize] = speed(timing);
+            speeds[Resource::FunctionsAlloc as usize] = speed(alloc);
+            return Self { seed, speeds };
         }
         let mut state = seed;
         let speeds = std::array::from_fn(|_| {
