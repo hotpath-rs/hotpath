@@ -1,0 +1,23 @@
+# Policy for the `recurring` benchmark (`cloud-recurring-benchmark.yml`):
+# `benchmark_random` with every resource fast, or function timing and/or
+# allocations 3x larger when a manual run asks for it. Only those two families
+# are judged, by a margin two fast runs never reach. Allocations are
+# `fail_check`, timing is not, so "Failures only" posts only allocation
+# regressions; no `pr_check`, so a regression never fails a check.
+
+[functions]
+min_percent_total = 0.5
+
+[functions.timing]
+judged = true
+fail_check = false
+min_percent_change = 50
+metrics = ["avg", "total"]
+min_calls = 10
+
+[functions.alloc]
+judged = true
+fail_check = true
+min_percent_change = 50
+metrics = ["avg", "total"]
+min_calls = 0

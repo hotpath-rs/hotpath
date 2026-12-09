@@ -7,6 +7,7 @@
 //! or an unexpected payload shape omits a field, never fails the run.
 
 use std::path::Path;
+use std::sync::LazyLock;
 
 use serde::Deserialize;
 
@@ -30,7 +31,22 @@ pub(crate) fn detect() -> Option<CiContext> {
     Some(github_actions(env("GITHUB_EVENT_NAME")?))
 }
 
+/// `HOTPATH_SCHEDULED`: a manual (`workflow_dispatch`) run of a scheduled
+/// workflow reports itself `schedule`, so hotpath-cloud compares it within
+/// the workflow's scheduled series. The server accepts that only from a
+/// `workflow_dispatch` token.
+static SCHEDULED: LazyLock<bool> = LazyLock::new(|| crate::shared::env_flag("HOTPATH_SCHEDULED"));
+
+fn event_name(event: String, scheduled: bool) -> String {
+    if scheduled && event == "workflow_dispatch" {
+        "schedule".to_string()
+    } else {
+        event
+    }
+}
+
 fn github_actions(event: String) -> CiContext {
+    let event = event_name(event, *SCHEDULED);
     let git_ref = env("GITHUB_REF");
     let is_pull_request = event == "pull_request";
     let payload = is_pull_request
@@ -119,7 +135,7 @@ fn env(name: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use crate::lib_on::ci_info::{pr_number_from_ref, read_pull_request};
+    use crate::lib_on::ci_info::{event_name, pr_number_from_ref, read_pull_request};
     use std::path::PathBuf;
 
     fn write_event(name: &str, contents: &str) -> PathBuf {
@@ -183,6 +199,18 @@ mod tests {
         );
         assert!(read_pull_request(&path).is_none());
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn only_an_opted_in_manual_run_reports_schedule() {
+        assert_eq!(event_name("workflow_dispatch".into(), true), "schedule");
+        assert_eq!(
+            event_name("workflow_dispatch".into(), false),
+            "workflow_dispatch"
+        );
+        for event in ["push", "pull_request", "schedule", "workflow_run"] {
+            assert_eq!(event_name(event.into(), true), event);
+        }
     }
 
     #[test]

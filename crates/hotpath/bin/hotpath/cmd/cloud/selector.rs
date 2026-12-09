@@ -47,6 +47,8 @@ pub(crate) enum Event {
     Push,
     #[value(name = "pull_request")]
     PullRequest,
+    #[value(name = "schedule")]
+    Schedule,
 }
 
 impl Event {
@@ -54,6 +56,7 @@ impl Event {
         match self {
             Event::Push => "push",
             Event::PullRequest => "pull_request",
+            Event::Schedule => "schedule",
         }
     }
 }
