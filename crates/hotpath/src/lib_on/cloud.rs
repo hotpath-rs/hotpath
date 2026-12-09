@@ -19,8 +19,7 @@
 //! The OIDC token request is retried up to 5 times, with exponential backoff
 //! from 250ms, on any request error, a transport error while reading the
 //! response body, 502, 503 or 504. Other statuses and malformed JSON are
-//! final. A missing `curl` binary is final for both requests (see
-//! `curl.rs`). Minting another token has no side effect. The upload is retried
+//! final, and so is a `curl` that cannot run (see `curl.rs`). Minting another token has no side effect. The upload is retried
 //! for up to 2 minutes, from 1s and at most 15s apart, so it outlasts a
 //! server restart or a migration applied late: on any request error, a
 //! transport error while reading the response body, 408 and any 5xx. Every
@@ -347,17 +346,12 @@ enum Mint {
 }
 
 fn mint_attempt(url: &str, request_token: &str) -> Result<String, Mint> {
-    let authorization = format!("bearer {request_token}");
-    let resp = curl::send(&curl::Request {
-        url,
-        headers: &[("Authorization", &authorization)],
-        body: None,
-        timeout: MINT_TIMEOUT,
-    })
-    .map_err(|e| match e {
-        curl::Error::Unavailable(message) => Mint::Fatal(message),
-        curl::Error::Transport(e) => Mint::Retryable(format!("OIDC token request failed: {e}")),
-    })?;
+    let authorization = format!("Authorization: bearer {request_token}");
+    let resp =
+        curl::send(url, &[("header", &authorization)], MINT_TIMEOUT).map_err(|e| match e {
+            curl::Error::Fatal(message) => Mint::Fatal(message),
+            curl::Error::Transient(e) => Mint::Retryable(format!("OIDC token request failed: {e}")),
+        })?;
     let status = resp.status;
     if status != 200 {
         let message = format!("OIDC token request returned HTTP {status}: {}", resp.body);
@@ -404,14 +398,7 @@ pub(crate) fn post_report(base_url: &str, token: &str, benchmark: &str, body: &[
     let mut attempts = 1;
     loop {
         let left = UPLOAD_DEADLINE.saturating_sub(started.elapsed());
-        match upload_attempt(
-            base_url,
-            &url,
-            token,
-            &key,
-            body.path(),
-            UPLOAD_TIMEOUT.min(left),
-        ) {
+        match upload_attempt(base_url, &url, token, &key, &body, UPLOAD_TIMEOUT.min(left)) {
             Ok(outcome) => return outcome,
             Err((message, body)) if started.elapsed() + backoff >= UPLOAD_DEADLINE => {
                 return Outcome::Failed {
@@ -435,30 +422,31 @@ fn upload_attempt(
     url: &str,
     token: &str,
     key: &str,
-    body: &Path,
+    body: &BodyFile,
     timeout: Duration,
 ) -> Result<Outcome, (String, Option<String>)> {
-    let authorization = format!("Bearer {token}");
-    let resp = match curl::send(&curl::Request {
-        url,
-        headers: &[
-            ("Authorization", &authorization),
-            ("Content-Type", "application/json"),
-            ("Content-Encoding", "gzip"),
-            ("Idempotency-Key", key),
-            ("X-Hotpath-Version", env!("CARGO_PKG_VERSION")),
-        ],
-        body: Some(body),
-        timeout,
-    }) {
+    let options = [
+        ("header", &*format!("Authorization: Bearer {token}")),
+        ("header", "Content-Type: application/json"),
+        ("header", "Content-Encoding: gzip"),
+        ("header", &format!("Idempotency-Key: {key}")),
+        (
+            "header",
+            concat!("X-Hotpath-Version: ", env!("CARGO_PKG_VERSION")),
+        ),
+        // An empty `Expect:` keeps curl from waiting on `100 Continue`.
+        ("header", "Expect:"),
+        ("data-binary", &format!("@{}", body.path().display())),
+    ];
+    let resp = match curl::send(url, &options, timeout) {
         Ok(resp) => resp,
-        Err(curl::Error::Unavailable(message)) => {
+        Err(curl::Error::Fatal(message)) => {
             return Ok(Outcome::Failed {
                 message,
                 body: None,
             })
         }
-        Err(curl::Error::Transport(e)) => {
+        Err(curl::Error::Transient(e)) => {
             return Err((format!("request to {base_url} failed: {e}"), None))
         }
     };
