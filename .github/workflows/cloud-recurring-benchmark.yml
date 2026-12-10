@@ -20,6 +20,11 @@ permissions: {}
 # when asked (`hotpath/recurring-policy.toml`): a manual run takes its input,
 # an hourly run draws one, so the series keeps regressing and recovering.
 #
+# One build runs twice: natively for timing and allocations, then under
+# Valgrind Callgrind, which merges the native report into its own and uploads
+# it, so the report also carries instruction counts (not judged). A failed
+# Callgrind run or merge fails the job.
+#
 # `HOTPATH_SCHEDULED` makes a manual run join the scheduled series.
 # A regression is a warning, never a failed job.
 concurrency:
@@ -30,11 +35,19 @@ jobs:
   upload:
     name: hotpath-cloud recurring benchmark
     if: github.repository == 'hotpath-rs/hotpath'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The Valgrind package below is pinned for this image.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
     permissions:
       contents: read
       id-token: write
+    # Shared by both runs, so their reports describe one benchmark and one draw.
+    env:
+      HOTPATH_SCHEDULED: "true"
+      HOTPATH_BENCHMARK: recurring
+      HOTPATH_EXCLUDE_WRAPPER: "true"
+      HOTPATH_OUTPUT_FORMAT: json
+      RANDOM_BENCHMARK_SEED: ${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -52,33 +65,49 @@ jobs:
           shared-key: cloud-random-benchmark
           save-if: false
           cache-on-failure: true
-      # The uploader reports its own outcome: one `::notice::` / `::warning::`
-      # / `::error::` annotation plus a step summary block, and with
-      # `fail-on-error` a failed upload exits 1. The response file exists only
-      # after an accepted upload, so `test -s` also fails a skipped one.
+      - name: Install valgrind
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y valgrind=1:3.26.0-0ubuntu1
+          valgrind --version
       - name: Pick what runs slow
-        id: slow
         env:
           INPUT: ${{ inputs.slow }}
         run: |
           options=(none timing alloc both)
           slow=${INPUT:-${options[RANDOM % 4]}}
           echo "slow: $slow"
-          echo "slow=$slow" >> "$GITHUB_OUTPUT"
-      - name: Run benchmark and upload report
+          echo "RANDOM_BENCHMARK_SPEED=$slow" >> "$GITHUB_ENV"
+      - name: Build benchmark
+        run: |
+          cargo build -q --release -p test-axum --example benchmark_random \
+            --features hotpath-alloc,hotpath-cloud,hotpath-callgrind
+      # No upload: this report is merged into the Callgrind run's.
+      - name: Run benchmark natively
         env:
-          RANDOM_BENCHMARK_SPEED: ${{ steps.slow.outputs.slow }}
-          HOTPATH_SCHEDULED: "true"
+          HOTPATH_USER_METADATA: &metadata runner=${{ runner.os }}-${{ runner.arch }},cpu=${{ steps.host.outputs.cpu }},image=${{ steps.host.outputs.image }},toolchain=stable,rustc=${{ steps.rustc.outputs.version }},profile=release,valgrind=3.26.0
+          HOTPATH_OUTPUT_PATH: ${{ runner.temp }}/native.json
+        run: target/release/examples/benchmark_random
+      # The uploader reports its own outcome: one `::notice::` / `::warning::`
+      # / `::error::` annotation plus a step summary block, and with
+      # `fail-on-error` a failed upload exits 1. The response file exists only
+      # after an accepted upload, so `test -s` also fails a skipped one; the
+      # `jq` check fails a report that is not a merged one.
+      - name: Run benchmark under Callgrind and upload the merged report
+        env:
+          HOTPATH_USER_METADATA: *metadata
           HOTPATH_UPLOAD: fail-on-error
           HOTPATH_UPLOAD_RESPONSE_PATH: ${{ github.workspace }}/upload-response.json
-          HOTPATH_BENCHMARK: recurring
-          HOTPATH_USER_METADATA: runner=${{ runner.os }}-${{ runner.arch }},cpu=${{ steps.host.outputs.cpu }},image=${{ steps.host.outputs.image }},toolchain=stable,rustc=${{ steps.rustc.outputs.version }},profile=release
-          HOTPATH_EXCLUDE_WRAPPER: "true"
-          HOTPATH_OUTPUT_FORMAT: none
+          HOTPATH_OUTPUT_PATH: ${{ runner.temp }}/merged.json
+          HOTPATH_MERGE_REPORT: ${{ runner.temp }}/native.json
+          HOTPATH_CALLGRIND_OUT_FILE: ${{ runner.temp }}/callgrind.out.%p
         run: |
-          cargo run -q --release -p test-axum --example benchmark_random \
-            --features hotpath-alloc,hotpath-cloud
+          valgrind -q --tool=callgrind --instr-atstart=no \
+            --callgrind-out-file="$HOTPATH_CALLGRIND_OUT_FILE" \
+            target/release/examples/benchmark_random
           test -s "$HOTPATH_UPLOAD_RESPONSE_PATH"
+          jq -e '.meta.run == "merged" and (.functions_icount.data | length > 0) and (.functions_timing.data | length > 0) and (.functions_alloc.data | length > 0)' \
+            "$HOTPATH_OUTPUT_PATH" > /dev/null
       - name: Print the verdict
         if: always()
         run: |

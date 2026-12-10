@@ -268,6 +268,8 @@ async fn main() {
     let _guard = HotpathGuardBuilder::new("main")
         .sections(vec![
             Section::FunctionsTiming,
+            // Filled only under Valgrind Callgrind (`hotpath-callgrind`).
+            Section::FunctionsIcount,
             Section::FunctionsAlloc,
             Section::Channels,
             Section::Mutexes,
