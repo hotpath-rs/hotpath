@@ -1925,7 +1925,7 @@ dependencies = [
 
 [[package]]
 name = "hotpath"
-version = "0.33.3"
+version = "0.34.0"
 dependencies = [
  "async-channel",
  "async-lock",
@@ -1986,18 +1986,18 @@ dependencies = [
 
 [[package]]
 name = "hotpath-drain"
-version = "0.33.3"
+version = "0.34.0"
 dependencies = [
  "hotpath-meta",
 ]
 
 [[package]]
 name = "hotpath-drain-meta"
-version = "0.33.3"
+version = "0.34.0"
 
 [[package]]
 name = "hotpath-macros"
-version = "0.33.3"
+version = "0.34.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2006,7 +2006,7 @@ dependencies = [
 
 [[package]]
 name = "hotpath-macros-meta"
-version = "0.33.3"
+version = "0.34.0"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2015,7 +2015,7 @@ dependencies = [
 
 [[package]]
 name = "hotpath-meta"
-version = "0.33.3"
+version = "0.34.0"
 dependencies = [
  "async-channel",
  "axum",

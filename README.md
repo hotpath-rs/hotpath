@@ -98,7 +98,7 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-hotpath = "0.33"
+hotpath = "0.34"
 
 [features]
 hotpath = ["hotpath/hotpath"]

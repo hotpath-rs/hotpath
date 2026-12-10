@@ -58,12 +58,12 @@ exclude = ["crates/test-toasty", "crates/test-nested-workspace"]
 [workspace.dependencies]
 # Internal crates are released in lockstep. Exact requirements prevent untested
 # combinations of runtime, macros and drain implementations, so keep the `=`.
-hotpath-macros ={ path = "./crates/hotpath-macros", version = "=0.33.3" }
-hotpath-drain = { path = "./crates/hotpath-drain", version = "=0.33.3" }
-hotpath = { path = "./crates/hotpath", version = "=0.33.3" }
-hotpath-meta = { path = "./crates/hotpath-meta", version = "=0.33.3" }
-hotpath-macros-meta = { path = "./crates/hotpath-macros-meta", version = "=0.33.3" }
-hotpath-drain-meta = { path = "./crates/hotpath-drain-meta", version = "=0.33.3" }
+hotpath-macros ={ path = "./crates/hotpath-macros", version = "=0.34.0" }
+hotpath-drain = { path = "./crates/hotpath-drain", version = "=0.34.0" }
+hotpath = { path = "./crates/hotpath", version = "=0.34.0" }
+hotpath-meta = { path = "./crates/hotpath-meta", version = "=0.34.0" }
+hotpath-macros-meta = { path = "./crates/hotpath-macros-meta", version = "=0.34.0" }
+hotpath-drain-meta = { path = "./crates/hotpath-drain-meta", version = "=0.34.0" }
 proc-macro2 = "1.0.91"
 quote = "1.0.35"
 syn = { version = "3", features = ["full"] }
