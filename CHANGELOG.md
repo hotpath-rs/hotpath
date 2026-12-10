@@ -2,6 +2,34 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.34.0] - 2026-12-10
+
+### 🚀 Features
+
+- Add sorting to TUI threads view
+
+- Add recurring cloud benchmark workflow
+
+
+### 🐛 Bug Fixes
+
+- Bump serde_json to 1.0.157 for RUSTSEC-2026-0649/0650
+
+
+### ⚡ Performance
+
+- Unify syn dependency
+
+- Drop arc-swap dependency
+
+
+### ⚙️ Miscellaneous Tasks
+
+- Check dependency licenses with cargo-deny
+
+- Release 0.34.0
+
+
 ## [0.33.3] - 2026-12-06
 
 ### 🐛 Bug Fixes
