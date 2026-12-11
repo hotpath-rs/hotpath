@@ -21,7 +21,7 @@
 - [Tokio Runtime](./tokio_runtime.md)
 - [Debug & Metrics](./debug.md)
 
-# 🔥 hotpath-cloud 
+# hotpath-cloud
 
 - [Intro](./cloud_docs.md)
 - [CI integration](./ci_integration.md)

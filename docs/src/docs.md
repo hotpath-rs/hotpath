@@ -8,9 +8,9 @@ The quickest way to set up hotpath is to let your own AI coding agent do it. Pas
 Set up hotpath-rs profiling in this Rust project using the instructions at https://hotpath.rs/agent/setup.md
 ```
 
-The agent inspects your project, including workspaces and any existing hotpath setup, adds the feature-gated dependency, instruments `main` and a small starting set of hot functions, channels and locks, and verifies that everything compiles with profiling enabled and disabled. When the project has a workload that exits, it runs it and shows you the first report. It then explains how to run profiling and the live TUI. It finally asks once whether to optionally set up [hotpath-cloud](cloud_docs.md) to benchmark pull requests in CI.
+The agent inspects your project, including workspaces and any existing `hotpath-rs` setup, adds the feature-gated dependency, instruments `main` and a small starting set of hot functions, channels and locks, and verifies that everything compiles with profiling enabled and disabled. When the project has a workload that exits, it runs it and shows you the first report. It then explains how to run profiling and the live TUI. It finally asks once whether to optionally set up [hotpath-cloud](cloud_docs.md) to benchmark pull requests in CI.
 
-The prompt is a one-time project setup. The `hotpath-rs` [agent skill](https://github.com/hotpath-rs/hotpath/blob/main/skills/hotpath-rs/SKILL.md) is what stays: reusable hotpath knowledge your agent loads in every later session. To install it, for example in a repo that already uses hotpath, run:
+The prompt is a one-time project setup. The `hotpath-rs` [agent skill](https://github.com/hotpath-rs/hotpath/blob/main/skills/hotpath-rs/SKILL.md) is what stays: reusable hotpath knowledge your agent can load in every later session. To install it run:
 
 ```bash
 npx skills add hotpath-rs/hotpath --skill hotpath-rs
@@ -32,7 +32,7 @@ hotpath-alloc = ["hotpath", "hotpath/hotpath-alloc"]
 hotpath-prometheus = ["hotpath", "hotpath/hotpath-prometheus"]
 ```
 
-This config ensures that the lib has no compile time or runtime overhead unless explicitly enabled via one of the `hotpath` features. Every profiling feature also enables `hotpath`, so a single flag like `--features=hotpath-alloc` is enough. All the lib dependencies are optional (i.e. not compiled) and all macros are noop unless profiling is enabled.
+This config ensures that the lib has no compile time or runtime overhead unless explicitly enabled via one of the `hotpath` features. All the lib dependencies are optional (i.e. not compiled) and all macros are noop unless profiling is enabled.
 
 ## Basic setup
 
@@ -66,7 +66,7 @@ async fn main() {
 }
 ```
 
-Now, run your program with `hotpath` (and optionally `hotpath-alloc`) feature:
+Now, run your program with `hotpath` (or optionally `hotpath-alloc`) feature:
 
 ```bash
 cargo run --features='hotpath-alloc'
@@ -171,7 +171,3 @@ Explore the docs for customization options and advanced profiling features.
 - [Cargo flamegraph alternatives](/blog/sampling_comparison) - when to use `hotpath` vs sampling profilers like perf and samply
 - [Rust performance regression testing](/blog/rust-performance-benchmarking) - why benchmarks are noisy on GitHub Actions and how deterministic metrics catch regressions
 - [Configuration](./configuration.html) - explore all config options
-
-## Building in public
-
-[Follow @pawelurbanekcom on X](https://x.com/pawelurbanekcom) or <a href="https://eepurl.com/dhuFg5" target="_blank" rel="noopener noreferrer" data-newsletter-open>subscribe to the mailing list</a> for development updates, new releases and performance tips.
