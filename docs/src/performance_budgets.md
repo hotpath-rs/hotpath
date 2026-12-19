@@ -168,4 +168,4 @@ A broken budget is listed under "Budgets" in the pull request comment, with the 
 
 ### Budgets in scheduled runs
 
-A [scheduled run](scheduled_benchmarks.md) reports a broken budget in the GitHub issue only when it is newly broken: broken in this run and not in the previous one. Both runs are checked under the current policy file. A budget you add or tighten is therefore not reported if the previous run already exceeds it, until it recovers and breaks again. Without a previous run, every broken budget is new.
+A [scheduled run](scheduled_benchmarks.md) reports a broken budget in the GitHub issue only when it is newly broken: broken in this run and not in the previous one. Both runs are checked under the current policy file. A budget you add or tighten is therefore not reported if the previous run already exceeds it, and a budget that stays broken is not reported again. Without a baseline, every broken budget counts as new: on the first run, or when the previous report was deleted by the [reports history limit](terms.md#limits).

@@ -1,6 +1,8 @@
 # Scheduled benchmarks in GitHub Actions
 
-Scheduled benchmarks run at fixed times, such as every night, and compare each run with the previous one. When performance gets worse, `hotpath-cloud` opens a GitHub issue. They run outside your pull request CI, so they add nothing to its duration.
+Run benchmarks on a schedule and get notified about performance regressions through GitHub issues.
+
+`hotpath-cloud` compares each scheduled run with the previous one and reports regressions according to your [performance policy](#configuring-regression-policies). Scheduled benchmarks run independently of pull request checks, so they add no overhead to your pull request CI pipeline.
 
 Use them to:
 
@@ -42,7 +44,7 @@ on:
 
 # Avoid overlapping benchmark runs on the same branch.
 concurrency:
-  group: scheduled-benchmark-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -98,6 +100,7 @@ jobs:
 The steps are the same as in the pull request workflow; [CI integration](ci_integration.md#pull-requests-from-the-same-repository) explains each of them. What is specific to scheduled runs:
 
 - **A separate workflow file.** Adding `schedule:` to the pull request workflow is not enough: the `if:` condition of its job skips scheduled runs.
+- **Several scheduled benchmarks.** Give each workflow its own `name:` and `HOTPATH_BENCHMARK` value. Workflows with the same name share a concurrency group, where GitHub can cancel a pending run even with `cancel-in-progress: false`.
 - **No `issues: write`.** The hotpath-rs GitHub App creates the issues, not the workflow.
 - **The default branch.** GitHub runs scheduled workflows only from the default branch, so merge the file first.
 - **The time.** GitHub can delay or drop scheduled runs under high load, mostly at the start of an hour, so pick another minute. In a public repository, it disables them after 60 days without repository activity.
@@ -183,9 +186,10 @@ Failures only does not filter noise by itself: a noisy section with `fail_check 
 ### Issue lifecycle
 
 - All benchmarks on a branch share one issue, and each run with a new regression adds a comment. Each benchmark keeps its own history and baseline.
+- Issues and comments are posted asynchronously, after the workflow has uploaded the report, usually within a minute.
 - Runs without a new regression post nothing and do not close the issue.
 - Close the issue once the regressions are fixed or accepted. The next regression opens a new one.
-- Closing an issue does not reset the baseline, and a budget that stays broken is not reported again until it recovers and breaks once more.
+- Closing an issue does not reset the comparison baseline. A budget that remains broken does not trigger another notification as long as the previous scheduled report records the same breach, see [Budgets in scheduled runs](performance_budgets.md#budgets-in-scheduled-runs).
 
 ## Viewing benchmark history
 
