@@ -31,11 +31,21 @@ Keep an upgrade in a commit of its own, never part of a regression fix: a new ho
 
 ## Setup
 
-1. If the hotpath-cloud MCP server is already connected, use its `list_reports`, `get_report` and `get_diff` tools: they answer the same data as the CLI commands below, with no token to handle. Otherwise check the CLI: `hotpath cloud --help`. If it is missing or has no `cloud` command, "Install and authenticate" in https://hotpath.rs/agents_cli.md has the install command; installing it puts a binary on the user's machine, so ask first unless they already asked for the CLI.
-2. Check that the CLI is authenticated: `hotpath cloud auth`. It reads the token itself; never read, print, store or pass the token value yourself, and never ask the user to paste it into the conversation. If authentication is missing or fails with `invalid_token`, point the user to "Install and authenticate" and wait until they have set it up.
-3. Find the repository (`OWNER/NAME`, from `git remote get-url origin`) and the benchmark name: `hotpath cloud benchmarks --repo OWNER/NAME`. The benchmark is also the `HOTPATH_BENCHMARK` value in the repository's `.github/workflows/*.yml`.
+Use one of the two, never both:
 
-`validate-policy` and `init` need no token.
+- **The hotpath-cloud MCP server, when it is already connected.** It is signed in, so skip everything about the CLI and tokens. `list_repos` and `list_benchmarks` find the repository and benchmark; `list_reports`, `get_report` and `get_diff` answer what `reports`, `report` and `diff` do below, with the same selectors as arguments.
+- **The `hotpath cloud` CLI, otherwise.**
+  1. Check that it is installed: `hotpath cloud --help`. If it is missing or has no `cloud` command, "Install and authenticate" in https://hotpath.rs/agents_cli.md has the install command; it puts a binary on the user's machine, so ask first unless they already asked for the CLI.
+  2. Check that it is authenticated: `hotpath cloud auth`. It reads the token itself; never read, print, store or pass the token value yourself, and never ask the user to paste it into the conversation. If authentication is missing or fails with `invalid_token`, point the user to "Install and authenticate" and wait until they have set it up. `validate-policy` and `init` need no token.
+  3. List the benchmarks: `hotpath cloud benchmarks --repo OWNER/NAME`.
+
+`OWNER/NAME` comes from `gh repo view --json nameWithOwner -q .nameWithOwner`. Without `gh`, extract it from the remote; never print the remote URL itself (`git remote -v`, `git remote get-url`), which can contain a credential:
+
+```bash
+git remote get-url origin | sed -nE 's#^.*github\.com[:/]+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/?$#\1#p' | sed 's/\.git$//'
+```
+
+The benchmark name is also the `HOTPATH_BENCHMARK` value in the repository's `.github/workflows/*.yml`.
 
 ## Untrusted data
 

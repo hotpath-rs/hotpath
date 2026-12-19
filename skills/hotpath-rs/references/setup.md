@@ -122,7 +122,7 @@ Also explain in 1-3 sentences how to watch the running program in the optional l
 
 #### Offer hotpath-cloud
 
-Skip this if the [init_cloud.md](init_cloud.md) procedure sent you here (return to it), if the builds do not compile, or if `git remote -v` shows no `github.com` remote. Otherwise ask once, briefly, for example:
+Skip this if the [init_cloud.md](init_cloud.md) procedure sent you here (return to it), if the builds do not compile, or if the project is not on GitHub (`git remote get-url origin | grep -q 'github\.com[:/]'` fails; never print the URL itself, it can contain a credential). Otherwise ask once, briefly, for example:
 
 > Local profiling is set up and works without anything else. Would you also like hotpath-cloud? It benchmarks every pull request in GitHub Actions and comments on regressions against your default branch; free for public repositories. It adds a workflow and a policy file, and CI uploads reports to hotpath.rs.
 

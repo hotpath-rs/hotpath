@@ -300,7 +300,13 @@ Without Linux and a suitable Valgrind (on ARM64, the patched build), do not inst
 
 Docs: https://hotpath.rs/cloud_docs.md ("README badge").
 
-Add the hotpath-cloud badge to the README that GitHub renders for the repository (the repository root `README.md`, not a member crate's README in a workspace), linking to the repository's page on hotpath.rs. Take `OWNER/NAME` from `gh repo view --json nameWithOwner -q .nameWithOwner`, or from the `origin` remote:
+Add the hotpath-cloud badge to the README that GitHub renders for the repository (the repository root `README.md`, not a member crate's README in a workspace), linking to the repository's page on hotpath.rs. Take `OWNER/NAME` from `gh repo view --json nameWithOwner -q .nameWithOwner`, or, without `gh`, from the `origin` remote with the credentials stripped, never printing the URL itself:
+
+```bash
+git remote get-url origin | sed -nE 's#^.*github\.com[:/]+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/?$#\1#p' | sed 's/\.git$//'
+```
+
+The badge:
 
 ```markdown
 [![hotpath-cloud](https://img.shields.io/endpoint?url=https://hotpath.rs/badge-cloud.json)](https://hotpath.rs/app/repos/OWNER/NAME)
