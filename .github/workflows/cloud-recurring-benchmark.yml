@@ -2,7 +2,7 @@ name: hotpath-cloud recurring benchmark
 
 on:
   schedule:
-    - cron: "23 * * * *"
+    - cron: "23 4 * * *" # daily, 04:23 UTC
   workflow_dispatch:
     inputs:
       slow:
@@ -18,7 +18,7 @@ permissions: {}
 # `benchmark_random` runs with every resource fast but function timing
 # (`fail_check = false`) and/or allocations (`fail_check = true`) 3x larger
 # when asked (`hotpath/recurring-policy.toml`): a manual run takes its input,
-# an hourly run draws one, so the series keeps regressing and recovering.
+# a scheduled run draws one, so the series keeps regressing and recovering.
 #
 # One build runs twice: natively for timing and allocations, then under
 # Valgrind Callgrind, which merges the native report into its own and uploads
