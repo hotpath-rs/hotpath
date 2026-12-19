@@ -25,6 +25,7 @@
 
 - [Intro](./cloud_docs.md)
 - [CI integration](./ci_integration.md)
+- [Scheduled benchmarks](./scheduled_benchmarks.md)
 - [Regression policy](./regression_policy.md)
 - [Performance budgets](./performance_budgets.md)
 - [API & MCP](./mcp_api.md)

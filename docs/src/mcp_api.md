@@ -135,7 +135,7 @@ Every tool is read-only.
 | `whoami` | Shows which GitHub user and token the connection acts as |
 | `list_repos` | Lists the repositories in your GitHub App installations, each with its benchmarks. `with_benchmarks: true` lists only profiled ones, `query` filters by name |
 | `list_benchmarks` | Lists one repository's benchmarks |
-| `list_reports` | Lists a repository's reports, newest first, filtered by benchmark, event, pull request, commit, branch, time window, verdict or report metadata, with cursor pagination |
+| `list_reports` | Lists a repository's reports, newest first, filtered by benchmark, event (`push`, `pull_request` or `schedule`), pull request, commit, branch, time window, verdict or report metadata, with cursor pagination |
 | `get_report` | Fetches one report by pull request, commit or id, with its verdict, policy file and dashboard URL, and optionally the uploaded hotpath JSON report |
 | `get_diff` | Compares a report with its baseline under the policy it carried, exactly as the pull request comment did: what regressed, what improved, which [budgets](performance_budgets.md) broke |
 | `get_default_policy` | Returns the default [regression policy](regression_policy.md) file |
@@ -208,7 +208,7 @@ Trimmed answer:
 | `GET /auth` | the user and token of the request |
 | `GET /repos` | the repositories in your installations, with their benchmarks; `query=TEXT`, `with_benchmarks=true` |
 | `GET /repos/{owner}/{name}/benchmarks` | one repository's benchmarks |
-| `GET /repos/{owner}/{name}/reports` | the repository's reports, newest first; `benchmark`, `event`, `pr`, `commit`, `branch`, `since`, `until`, `verdict`, `metadata`, `select`, `precise`, `limit`, `cursor` |
+| `GET /repos/{owner}/{name}/reports` | the repository's reports, newest first; `benchmark`, `event` (`push`, `pull_request` or `schedule`), `pr`, `commit`, `branch`, `since`, `until`, `verdict`, `metadata`, `select`, `precise`, `limit`, `cursor` |
 | `GET /repos/{owner}/{name}/benchmarks/{benchmark}/reports/latest` | the newest report of `pr=N` or `commit=SHA`, optionally narrowed by `event`; `payload=false` leaves out the uploaded report, `select` filters it, `precise=true` keeps full precision |
 | `GET /repos/{owner}/{name}/benchmarks/{benchmark}/reports/{id}` | one report by id; `payload=false`, `select` and `precise` as above |
 | `GET /repos/{owner}/{name}/benchmarks/{benchmark}/diff` | the diff of the report picked by `pr=N`, `commit=SHA` or `head=ID`, optionally narrowed by `event`; `rows=findings\|advisory\|all`, `select`, `precise` |

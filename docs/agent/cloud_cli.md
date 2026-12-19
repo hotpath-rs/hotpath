@@ -1,6 +1,6 @@
 # Read hotpath-cloud verdicts and fix performance regressions
 
-Instructions for an AI coding agent. `hotpath cloud` is the command line client of hotpath.rs. CI uploads a hotpath benchmark report on every push to the default branch and every pull request. hotpath.rs compares each pull request report with its baseline (the report of the base branch), judges it under the repository's policy file and posts a comment on the pull request. The CLI returns the same judgement as JSON.
+Instructions for an AI coding agent. `hotpath cloud` is the command line client of hotpath.rs. CI uploads a hotpath benchmark report on every push to the default branch, every pull request and every scheduled benchmark run. hotpath.rs compares each pull request report with its baseline (the report of the base branch), judges it under the repository's policy file and posts a comment on the pull request. A scheduled run is compared with the previous scheduled run, and its regressions are posted to a GitHub issue. The CLI returns the same judgement as JSON.
 
 ## Documentation
 
@@ -27,6 +27,7 @@ Do not commit unless the user asks. If they do and you upgraded hotpath, keep th
 | https://hotpath.rs/regression_policy.md | the policy file: which file a run uses, sections, keys, the pull request comment and check |
 | https://hotpath.rs/performance_budgets.md | budget rules, units, broken budgets |
 | https://hotpath.rs/ci_integration.md | the CI workflow that uploads reports, "Profiling modes" (merged, native, Callgrind only), troubleshooting uploads |
+| https://hotpath.rs/scheduled_benchmarks.md | scheduled runs: what they are compared with, and the GitHub issue that reports their regressions |
 | https://hotpath.rs/callgrind.md | instruction counts (`icount`): running under Callgrind locally (Linux, or an ARM64 Linux container on macOS), merged reports, what is counted, reproducibility limits, comparing runs |
 
 ## Setup
@@ -56,6 +57,8 @@ Branch on the exit code, then read the JSON ("Output and exit codes"). Do not pa
    ```
 
 4. Exit `0`: done, report the verdict and `dashboard_url` to the user. Exit `1`: read the regressions and broken budgets, fix the code, and repeat from step 1.
+
+To start from a regression issue, take the report id from the "Full diff" link of its comment (`.../reports/<ID>/diff`) and pass it as `--id`. The next scheduled run is compared with the regressed one, so a clean result there does not prove a fix: check that the values went back down.
 
 `--pr N` or `--id ID` select a report instead of `--commit`; `--advisory` and `--full` widen what `diff` lists. To find earlier reports (a benchmark's history on the default branch, recent regressions, every report of a pull request), page through `hotpath cloud reports`; `--metadata KEY=VALUE` narrows it to runs uploaded with that `user_metadata` pair, e.g. one runner or CPU, to compare the same benchmark across machines. `--select '{"functions":{"keys":["crate::module::fn"]}}'` on `report` or `reports` filters each payload to those exact entities, in the payload's usual shape, to follow them across runs without the rest of the report. On `diff` it keeps only those entities' rows: alone every row of them (unchanged and ignored ones included), with `--advisory` only their findings; the verdict and exit code stay those of the whole comparison. `--precise` on `report`, `reports` or `diff` returns values unrounded (durations in `ns`, sizes in `B`, `change_percent` unrounded) for benchmarking or statistics where rounding hides small differences; the verdict and exit code are the same.
 

@@ -218,6 +218,7 @@ Read the [complete guide to profiling Rust applications](https://hotpath.rs/blog
 - [Prometheus & Grafana](https://hotpath.rs/prometheus_grafana) - export metrics to Prometheus and build Grafana dashboards
 - [Criterion benchmarks](https://hotpath.rs/criterion) - profile existing Criterion benchmarks with timing, allocations and Callgrind instruction counts
 - [hotpath-cloud CI integration](https://hotpath.rs/ci_integration) - performance regression detection on every pull request
+- [Scheduled benchmarks](https://hotpath.rs/scheduled_benchmarks) - nightly performance monitoring with GitHub issues for regressions
 - [MCP Server](https://hotpath.rs/mcp) - LLM integration via Model Context Protocol
 - [Cargo flamegraph alternatives](https://hotpath.rs/blog/sampling_comparison) - when to use `hotpath` vs sampling profilers like perf and samply
 - [Configuration](https://hotpath.rs/configuration) - explore all config options
@@ -227,3 +228,5 @@ Read the [complete guide to profiling Rust applications](https://hotpath.rs/blog
 [hotpath-cloud](https://hotpath.rs/cloud) turns profiling data into automated performance reviews for Rust pull requests.
 
 Detect performance regressions before they ship by comparing CPU instruction counts, memory allocations, execution times, and SQL queries across PRs. Define performance budgets, get actionable feedback directly in GitHub, and investigate regressions using AI coding agents.
+
+To leave pull request CI unchanged, run [scheduled benchmarks](https://hotpath.rs/scheduled_benchmarks) instead: each run is compared with the previous one, and regressions are reported in a GitHub issue.

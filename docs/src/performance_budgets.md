@@ -165,3 +165,7 @@ A broken budget is listed under "Budgets" in the pull request comment, with the 
 ⛔ my_crate::parser::parse: alloc.avg 1.4 KB, over budget 1.0 KB: parse must stay allocation-light · fails the check
 ⛔ my_crate::flush: not called · fails the check
 ```
+
+### Budgets in scheduled runs
+
+A [scheduled run](scheduled_benchmarks.md) reports a broken budget in the GitHub issue only when it is newly broken: broken in this run and not in the previous one. Both runs are checked under the current policy file. A budget you add or tighten is therefore not reported if the previous run already exceeds it, until it recovers and breaks again. Without a previous run, every broken budget is new.
