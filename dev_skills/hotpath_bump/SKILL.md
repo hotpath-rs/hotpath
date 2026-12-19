@@ -48,11 +48,9 @@ All six crates always share the same version and require each other exactly (`=X
 
 - `README.md` - every version occurrence (`hotpath = "X.Y"`)
 
-The docs and the agent pages in `docs/agent/` use the `{{HOTPATH_VERSION}}` and `{{HOTPATH_RELEASE_TAG}}` placeholders, which the backend fills from its `middleware.rs` entries above and below; never hardcode a version there.
+The docs use the `{{HOTPATH_VERSION}}` placeholder, which the backend fills from its `middleware.rs` entry above; never hardcode a version there. The agent procedures in `skills/hotpath-rs/references/` are also read from the installed skill, where nothing fills placeholders, so they name no current version.
 
 ## 3. Release tag - `vX.Y.Z`
-
-The agent pages name the latest release by its tag, so this points at the tag this release creates:
 
 - `../hotpath-backend/src/config/middleware.rs`:
 
