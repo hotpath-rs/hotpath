@@ -15,7 +15,7 @@ Workspace layout:
 - `crates/hotpath-meta` / `crates/hotpath-macros-meta` / `crates/hotpath-drain-meta` - Copies of hotpath used to profile the profiler itself (not intended for external use)
 - `docs/` - mdBook source for the hotpath.rs documentation site (the Axum web server that builds/serves it lives in a separate private repo at `../hotpath-backend`)
   - `docs/agent` - symlink to `skills/hotpath-rs/references/`; the backend serves those files raw at `https://hotpath.rs/agent/<name>` (not in `SUMMARY.md`)
-- `skills/` - public agent skills installed with `npx skills add hotpath-rs/hotpath --skill hotpath-rs` (only `hotpath-rs`); its `references/` are the agent procedures, read both from the installed skill and from the website, so no `{{HOTPATH_VERSION}}`-style placeholders there and link sibling procedures relatively; repo-internal skills live in `dev_skills/`
+- `skills/` - public agent skills installed with `npx skills add hotpath-rs/hotpath --skill hotpath-rs` (only `hotpath-rs`); its `references/` are the agent procedures, read both from the installed skill and from the website, so no `{{HOTPATH_VERSION}}`-style placeholders there and link sibling files relatively; the docs include the workflow YAML from `references/init_cloud.md` by mdBook anchor, so edit it only there; repo-internal skills live in `dev_skills/`
 
 ## Reference Docs
 

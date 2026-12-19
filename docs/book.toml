@@ -6,6 +6,7 @@ title = "hotpath-rs"
 
 [build]
 build-dir = "book"
+extra-watch-dirs = ["../skills/hotpath-rs/references"]
 
 [output.html]
 site-url = "/"

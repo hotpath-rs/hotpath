@@ -58,7 +58,7 @@ The docs use the `{{HOTPATH_VERSION}}` placeholder, which the backend fills from
   ("{{HOTPATH_RELEASE_TAG}}", "vX.Y.Z"),
   ```
 
-The relay is the separate `hotpath-rs/hotpath-relay` action with its own versions, named in the docs by `{{RELAY_RELEASE_TAG}}`: a hotpath release does not touch it or its pins.
+The relay is the separate `hotpath-rs/hotpath-relay` action with its own versions, pinned by a literal tag in the relay workflow of `skills/hotpath-rs/references/init_cloud.md`, which the docs include: a hotpath release does not touch it. After a relay release, change the tag there (`rg -n 'hotpath-relay@v' skills`); the docs page, `/agent/init_cloud` and the skill all follow. The Valgrind, `setup-valgrind`, runner and Rust toolchain pins live in the same workflows; change each in every workflow, in `HOTPATH_USER_METADATA` too.
 
 ## 4. Verify
 

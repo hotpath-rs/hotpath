@@ -90,7 +90,7 @@ The prompt is a one-time project setup. The `hotpath-rs` [agent skill](skills/ho
 npx skills add hotpath-rs/hotpath --skill hotpath-rs
 ```
 
-The skill bundles the step-by-step procedures for setup, hotpath-cloud CI, fixing regressions and Grafana dashboards, and maps every other hotpath task to the documentation page that covers it, so your agent looks up the current API instead of relying on its memory. Your agent remains in control: you review and approve edits through its regular permission prompts.
+The skill bundles the step-by-step procedures and workflow templates for setup, hotpath-cloud CI, scheduled benchmarks, fixing regressions and Grafana dashboards, and maps every other hotpath task to the documentation page that covers it, so your agent can look up the current API instead of relying on its memory. Your agent remains in control: you review and approve edits through its regular permission prompts.
 
 ### Manual installation
 
