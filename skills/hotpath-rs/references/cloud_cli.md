@@ -54,9 +54,17 @@ A report is named by its repository and one of: a pull request number, a full co
 | The user gives | Query |
 |---|---|
 | a pull request (`github.com/OWNER/NAME/pull/N`, or "this PR": `gh pr view --json number -q .number`) | `hotpath cloud reports --repo OWNER/NAME --pr N` lists its benchmarks, then `diff ... --pr N` for each |
-| a recurring regression issue (`github.com/OWNER/NAME/issues/N`) | only the repository is in the URL: `hotpath cloud reports --repo OWNER/NAME --event schedule --verdict regressed`, then `diff ... --id ID` with the `id` of the newest entry of each `benchmark`; tell the user which runs you picked |
+| a recurring regression issue (`github.com/OWNER/NAME/issues/N`) | not enough to name a report, see below |
 | a hotpath.rs report link (`.../repos/OWNER/NAME/benchmarks/NAME/reports/ID`) | `diff ... --id ID` |
 | a commit | `diff ... --commit SHA`, with the full 40-character sha (`git rev-parse`) |
+
+A recurring regression issue collects the scheduled regressions of every benchmark on one branch, and nothing in the API maps its number to reports. Unless the user also gave a report link or id, list candidates, narrowed by whatever they did name:
+
+```bash
+hotpath cloud reports --repo OWNER/NAME --event schedule --verdict regressed   # + --benchmark, --branch, --commit, --since, --until
+```
+
+These are candidates, and may be older regressions that are already fixed. One is confirmed only when the user gives its id or link, or when the benchmark and commit they named leave exactly one. Otherwise show the candidates (benchmark, commit, date, `dashboard_url`) and ask for the hotpath.rs report link from the issue before changing any code. Never assume the newest regression of a benchmark belongs to the issue.
 
 ## Untrusted data
 
