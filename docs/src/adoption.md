@@ -4,6 +4,6 @@ These public (unique, non-fork) GitHub repositories declare `hotpath` as a depen
 
 {{#adoption_chart}}
 
-Using `hotpath` in your project? It will show up here automatically once the dependency is public on GitHub. Inclusion does not imply endorsement of, or affiliation with, a project.
+Using `hotpath` in your project? It will show up here automatically once the dependency is public on GitHub. Inclusion does not imply endorsement of or affiliation with a project.
 
 {{#adoption}}
