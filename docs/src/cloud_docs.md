@@ -41,6 +41,10 @@ The agent does not commit or upload anything for you. Merge the workflow: the fi
 
 Prefer to configure it without an agent? Follow the [CI integration](ci_integration.md) guide to add the benchmark workflow by hand, with the GitHub App installed as above.
 
+## Scheduled benchmarks
+
+You can also use hotpath-cloud without touching your pull request CI. [Scheduled benchmarks](scheduled_benchmarks.md) run at fixed times, such as every night, compare each run with the previous one and report regressions in a GitHub issue.
+
 ## README badge
 
 Link your repository's hotpath-cloud page from its README:

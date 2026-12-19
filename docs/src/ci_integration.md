@@ -4,6 +4,8 @@
 
 What counts as a regression is customizable with a [regression policy](regression_policy.md) and [performance budgets](performance_budgets.md).
 
+To monitor performance without adding a benchmark to pull request CI, use [scheduled benchmarks](scheduled_benchmarks.md).
+
 ## Setup
 
 Log in at <a href="https://hotpath.rs/app" target="_blank" rel="noopener noreferrer">hotpath.rs/app</a> and install the [hotpath-rs GitHub App](https://github.com/apps/hotpath-rs) on the repository from the dashboard. The app has no access to your code, only write access to pull requests to post comments, to checks to report the result of each benchmark, and to issues to open one when a performance regression is detected.
@@ -150,6 +152,7 @@ To block merging a pull request with a regression, make `hotpath / <benchmark>` 
 | `HOTPATH_POLICY_PATH` | Policy file to upload instead of `hotpath/<benchmark>-policy.toml` or `hotpath/policy.toml`. Relative to the working directory, and inside the repository. (default: not set) |
 | `HOTPATH_USER_METADATA` | Comma-separated `key=value` pairs stored with the report and shown on its page, e.g. `runner=linux-x64,profile=release`. |
 | `HOTPATH_SOURCE_ROOT` | Path of the Cargo workspace root relative to the repository root, for source links in the comment. Derived from the checkout when unset; set it when that is not possible, see [Cargo workspaces below the repository root](#cargo-workspaces-below-the-repository-root). |
+| `HOTPATH_SCHEDULED` | `true` or `1` makes a manual run (`workflow_dispatch`) part of the [scheduled runs](scheduled_benchmarks.md#testing-the-workflow) of its workflow. Other events are not affected. Requires `hotpath` `0.34.0` or newer. (default: off) |
 | `HOTPATH_API_URL` | Base URL of the server. (default: `https://hotpath.rs`) |
 | `HOTPATH_OUTPUT_FORMAT` | `json` in merged mode, for both runs: the native run writes the report the merge reads, the Callgrind run the merged report the `jq` check reads. In native mode, `none` keeps the local report out of the job log. The upload does not depend on it. |
 | `HOTPATH_OUTPUT_PATH` | File the JSON report is written to. Set per step in merged mode, each run to its own file. |

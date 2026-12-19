@@ -35,6 +35,7 @@ The docs describe the latest hotpath release, `{{HOTPATH_RELEASE_TAG}}` (the cra
 | Page | Covers |
 |---|---|
 | https://hotpath.rs/ci_integration.md | setup, "Pull requests from the same repository", "Pull requests from forks" (the benchmark workflow, the relay workflow and its inputs), failing the job, environment variables, "Profiling modes" (merged, "ARM64 runners", native, Callgrind only), several benchmarks, troubleshooting |
+| https://hotpath.rs/scheduled_benchmarks.md | benchmarks that run on a schedule and report regressions in a GitHub issue. Set one up only when the user asks for it |
 | https://hotpath.rs/callgrind.md | the `hotpath-callgrind` feature: running under Callgrind, local optimization, platform setup (ARM64, macOS containers), merged reports ("Timing and instruction counts in one report"), what is counted, reproducibility limits, comparing runs, build requirements |
 | https://hotpath.rs/regression_policy.md | the policy file: sections, keys, validation, the pull request comment and check |
 | https://hotpath.rs/performance_budgets.md | absolute limits in the same policy file |

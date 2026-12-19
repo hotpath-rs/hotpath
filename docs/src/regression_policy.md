@@ -298,6 +298,10 @@ ignore = ["my_crate::mailbox::recv"]
 
 The patterns match the same names as the resource's `ignore` and take up to 64 entries. [Budgets](performance_budgets.md) still apply to an entry a section ignores, so a zero-allocation budget on it keeps working. `[threads.alloc]` does not take `ignore`: leave the thread out of `names` instead.
 
+## Scheduled runs
+
+[Scheduled benchmarks](scheduled_benchmarks.md) are judged under the same policy file, against the previous scheduled run. They post no comment or check on a pull request, so `pr_check` does not apply to them. Regressions are reported in a GitHub issue instead, and with the Failures only [setting](scheduled_benchmarks.md#notification-settings), only those from a block with `fail_check = true`.
+
 ## Pull request feedback
 
 ### Pull request comment

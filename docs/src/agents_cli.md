@@ -77,7 +77,7 @@ hotpath cloud report --repo hotpath-rs/hotpath --benchmark drain --pr 604 --no-p
 | `--pr N` | the newest report of the pull request |
 | `--commit SHA` | the newest report of a full 40-character commit sha, measured or as the pull request's head |
 | `--id ID` | the report with this id |
-| `--event push\|pull_request` | narrows `--pr` or `--commit` to one event |
+| `--event push\|pull_request\|schedule` | narrows `--pr` or `--commit` to one event |
 
 `--commit $(git rev-parse HEAD)` works on a pull request branch: CI measures GitHub's merge commit, and the report also matches the pull request's head commit. Without `--no-payload` the answer also carries the full uploaded hotpath report.
 
@@ -140,7 +140,7 @@ Every filter is optional, and filters combine:
 | Flag | Lists only reports |
 |---|---|
 | `--benchmark NAME` | of this benchmark; without it, of every benchmark of the repository |
-| `--event push\|pull_request` | uploaded from this CI event |
+| `--event push\|pull_request\|schedule` | uploaded from this CI event; `schedule` selects [scheduled runs](scheduled_benchmarks.md) |
 | `--pr N` | of the pull request |
 | `--commit SHA` | of a full 40-character commit sha, measured or as the pull request's head; with `--pr`, that pull request's reports at that commit |
 | `--branch NAME` | measured on this branch (`refs/heads/NAME`), given as the bare name; a pull request's head and base branches do not match |

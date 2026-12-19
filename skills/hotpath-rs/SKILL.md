@@ -56,6 +56,7 @@ Paths are relative to https://hotpath.rs. Fetch the pages listed for the task, p
 |---|---|
 | What hotpath-cloud is, how it works, pricing | `/cloud.md`, `/cloud_faq.md` |
 | Set up hotpath-cloud CI for pull requests, including CPU regression checks with instruction counts | `/agent/init_cloud` |
+| Scheduled (nightly) benchmarks, GitHub issues for recurring regressions | `/scheduled_benchmarks.md`, `/ci_integration.md` |
 | Change an existing hotpath-cloud benchmark's profiling mode | `/ci_integration.md` ("Profiling modes"), `/regression_policy.md` |
 | Edit or validate `hotpath/policy.toml` | `/regression_policy.md` |
 | Absolute performance budgets | `/performance_budgets.md`, `/regression_policy.md` |

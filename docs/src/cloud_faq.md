@@ -6,7 +6,7 @@ The hotpath GitHub App has **no access to your code**. It requests only three pe
 
 - **Pull requests: write** - to post the performance comment on a pull request.
 - **Checks: write** - to optionally report the result of each benchmark as a `hotpath / <benchmark>` check.
-- **Issues: write** - to open an issue when a performance regression is detected.
+- **Issues: write** - to open an issue when a [scheduled benchmark](scheduled_benchmarks.md) regresses. You can [disable these issues](scheduled_benchmarks.md#notification-settings).
 
 The only data hotpath-cloud receives from your CI is the benchmark reports that your workflow uploads. See [CI integration](ci_integration.md#setup) for details.
 
