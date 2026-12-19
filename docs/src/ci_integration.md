@@ -51,67 +51,7 @@ Both setups run the benchmark in **merged** mode (native timing + Callgrind inst
 
 One workflow runs on pushes to the default branch and on pull requests. Both upload from the benchmark process itself.
 
-```yaml
-name: Benchmark
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-
-jobs:
-  benchmark:
-    name: benchmark
-    # Fork pull requests get no `id-token: write`, so there is nothing to upload.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-    # Instruction counts depend on the Valgrind build, the Rust toolchain and
-    # the OS, so the image, the package and the toolchain are pinned: a change
-    # in any of them shows up as an environment-mismatch alert on the comment.
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      id-token: write # the upload authenticates with the job's OIDC token
-    # Shared by both runs, so their reports describe one benchmark. Static
-    # values: job-level `env` cannot read the `runner` context.
-    env:
-      HOTPATH_BENCHMARK: my_benchmark
-      HOTPATH_USER_METADATA: runner=Linux-X64,toolchain=1.99.0,profile=release,valgrind=3.26.0
-      HOTPATH_OUTPUT_FORMAT: json
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: "1.99.0"
-      - uses: Swatinem/rust-cache@v2
-      - name: Install valgrind
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y valgrind=1:3.26.0-0ubuntu1
-          valgrind --version
-      - name: Build benchmark
-        run: |
-          cargo build -q --release --example my_benchmark \
-            --features hotpath-alloc,hotpath-cloud,hotpath-callgrind
-      - name: Run benchmark natively
-        env:
-          HOTPATH_OUTPUT_PATH: ${{ runner.temp }}/native.json
-        run: target/release/examples/my_benchmark
-      - name: Run benchmark under Callgrind and upload the merged report
-        env:
-          HOTPATH_UPLOAD: fail-on-error
-          HOTPATH_UPLOAD_RESPONSE_PATH: ${{ github.workspace }}/upload.json
-          HOTPATH_OUTPUT_PATH: ${{ runner.temp }}/merged.json
-          HOTPATH_MERGE_REPORT: ${{ runner.temp }}/native.json
-          HOTPATH_CALLGRIND_OUT_FILE: ${{ runner.temp }}/callgrind.out.%p
-        run: |
-          valgrind -q --tool=callgrind --instr-atstart=no \
-            --callgrind-out-file="$HOTPATH_CALLGRIND_OUT_FILE" \
-            target/release/examples/my_benchmark
-          test -s "$HOTPATH_UPLOAD_RESPONSE_PATH"
-          jq -e '.meta.run == "merged" and (.functions_icount.data | length > 0) and (.functions_timing.data | length > 0)' \
-            "$HOTPATH_OUTPUT_PATH" > /dev/null
-```
+{{#include ../agent/init_cloud.md:workflow_merged}}
 
 Pushes to the default branch upload the **baseline** that pull requests are compared against.
 
@@ -169,152 +109,17 @@ A job triggered by a pull request from a fork runs the fork's code, so GitHub gi
 
 Pushes to the default branch upload directly, as in the same-repository setup. Pull requests run the same two runs, write the merged report to a file and store it as an artifact.
 
-```yaml
-name: Benchmark
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-
-jobs:
-  upload:
-    name: benchmark (push)
-    if: github.event_name == 'push'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      id-token: write
-    env:
-      HOTPATH_BENCHMARK: my_benchmark
-      HOTPATH_USER_METADATA: runner=Linux-X64,toolchain=1.99.0,profile=release,valgrind=3.26.0
-      HOTPATH_OUTPUT_FORMAT: json
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: "1.99.0"
-      - uses: Swatinem/rust-cache@v2
-      - name: Install valgrind
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y valgrind=1:3.26.0-0ubuntu1
-      - name: Build benchmark
-        run: |
-          cargo build -q --release --example my_benchmark \
-            --features hotpath-alloc,hotpath-cloud,hotpath-callgrind
-      - name: Run benchmark natively
-        env:
-          HOTPATH_OUTPUT_PATH: ${{ runner.temp }}/native.json
-        run: target/release/examples/my_benchmark
-      - name: Run benchmark under Callgrind and upload the merged report
-        env:
-          HOTPATH_UPLOAD: fail-on-error
-          HOTPATH_UPLOAD_RESPONSE_PATH: ${{ github.workspace }}/upload.json
-          HOTPATH_OUTPUT_PATH: ${{ runner.temp }}/merged.json
-          HOTPATH_MERGE_REPORT: ${{ runner.temp }}/native.json
-          HOTPATH_CALLGRIND_OUT_FILE: ${{ runner.temp }}/callgrind.out.%p
-        run: |
-          valgrind -q --tool=callgrind --instr-atstart=no \
-            --callgrind-out-file="$HOTPATH_CALLGRIND_OUT_FILE" \
-            target/release/examples/my_benchmark
-          test -s "$HOTPATH_UPLOAD_RESPONSE_PATH"
-          jq -e '.meta.run == "merged" and (.functions_icount.data | length > 0) and (.functions_timing.data | length > 0)' \
-            "$HOTPATH_OUTPUT_PATH" > /dev/null
-
-  report:
-    name: benchmark (pull request)
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    env:
-      HOTPATH_BENCHMARK: my_benchmark
-      HOTPATH_USER_METADATA: runner=Linux-X64,toolchain=1.99.0,profile=release,valgrind=3.26.0
-      HOTPATH_OUTPUT_FORMAT: json
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # The pull request's head commit, not the default merge commit.
-          ref: ${{ github.event.pull_request.head.sha }}
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: "1.99.0"
-      - uses: Swatinem/rust-cache@v2
-      - name: Install valgrind
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y valgrind=1:3.26.0-0ubuntu1
-      - name: Build benchmark
-        run: |
-          cargo build -q --release --example my_benchmark \
-            --features hotpath-alloc,hotpath-cloud,hotpath-callgrind
-      - name: Run benchmark natively
-        env:
-          HOTPATH_OUTPUT_PATH: ${{ runner.temp }}/native.json
-        run: target/release/examples/my_benchmark
-      - name: Run benchmark under Callgrind and write the merged report
-        env:
-          HOTPATH_OUTPUT_PATH: report.json
-          HOTPATH_MERGE_REPORT: ${{ runner.temp }}/native.json
-          HOTPATH_CALLGRIND_OUT_FILE: ${{ runner.temp }}/callgrind.out.%p
-        run: |
-          valgrind -q --tool=callgrind --instr-atstart=no \
-            --callgrind-out-file="$HOTPATH_CALLGRIND_OUT_FILE" \
-            target/release/examples/my_benchmark
-          test -s report.json
-          jq -e '.meta.run == "merged" and (.functions_icount.data | length > 0) and (.functions_timing.data | length > 0)' \
-            report.json > /dev/null
-      - uses: actions/upload-artifact@v4
-        with:
-          name: hotpath-report
-          path: report.json
-          retention-days: 1
-          if-no-files-found: error
-```
+{{#include ../agent/init_cloud.md:workflow_forks}}
 
 The pull request job still builds with the `hotpath-cloud` feature. The feature is what adds the commit, the pull request, the benchmark name and the policy file to the JSON report. `HOTPATH_UPLOAD` is not set in that job: it has no token to upload with. A failed merge fails it before the artifact upload, so the relay never posts a report that is not merged. The parts the two jobs share are explained in the [same-repository setup](#pull-requests-from-the-same-repository).
 
 ### The relay workflow
 
-```yaml
-name: Benchmark relay
-
-on:
-  workflow_run:
-    workflows: ["Benchmark"] # the `name:` of the benchmark workflow
-    types: [completed]
-
-permissions: {} # jobs get only what they declare
-
-jobs:
-  relay:
-    # only successful pull request runs have a report; the action checks this too
-    if: >-
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      actions: read # download the artifact of the benchmark run
-      id-token: write # authenticate the upload
-      pull-requests: read # find the pull request the run belongs to
-    concurrency: # a newer run of the same benchmark and branch supersedes an older one
-      group: hotpath-relay-${{ github.event.workflow_run.name }}-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
-      cancel-in-progress: true
-    steps:
-      - uses: hotpath-rs/hotpath-relay@{{RELAY_RELEASE_TAG}}
-        with:
-          benchmark: my_benchmark
-          artifact_name: hotpath-report
-          report_file: report.json
-```
+{{#include ../agent/init_cloud.md:workflow_relay}}
 
 [hotpath-relay](https://github.com/marketplace/actions/hotpath-relay) is a GitHub Action. It runs after a successful benchmark run of a pull request, downloads the artifact, uploads the report and prints the server's response in the step summary; runs of other events, and failed runs, are skipped with a notice. A rejected upload fails the relay job, and a comment that could not be posted is a warning. The pull request the report belongs to is looked up from the benchmark run's head commit, not read from the report, which the pull request's own code wrote; that lookup is what `pull-requests: read` is for. The relay job never checks out or runs code from the pull request: keep the action its only step, since every step of the job could mint the upload token.
 
-Pin the action to an exact version, such as `{{RELAY_RELEASE_TAG}}`. Its versions are independent of hotpath's and published as [immutable releases](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases): a version tag can never be moved to another commit, so it is as fixed as a commit SHA. There is no moving `v1` tag; upgrade by changing the version.
+Pin the action to an exact version, as above. Its versions are independent of hotpath's and published as [immutable releases](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases): a version tag can never be moved to another commit, so it is as fixed as a commit SHA. There is no moving `v1` tag; upgrade by changing the version.
 
 | Input | Description |
 |---|---|
@@ -356,7 +161,6 @@ Source links in reports and pull request comments require the path of the Cargo 
 - **Uploads through the relay** always need the relay's `source_root` input for such a workspace: the relay replaces the value the report carries with that input, whose default is the repository root.
 
 ```yaml
-      - uses: hotpath-rs/hotpath-relay@{{RELAY_RELEASE_TAG}}
         with:
           benchmark: my_benchmark
           source_root: backend
@@ -391,16 +195,7 @@ The workflows of both setups above. The judged instruction counts are configured
 
 The workflows above run on x86_64 (`ubuntu-26.04`), where Ubuntu's Valgrind package counts correctly. Merged mode also runs on ARM64 Linux runners, with these changes to every job that runs the benchmark (the same-repository job, and both the `upload` and `report` jobs of the fork setup):
 
-```yaml
-    runs-on: ubuntu-26.04-arm
-    env:
-      HOTPATH_USER_METADATA: runner=Linux-ARM64,toolchain=1.99.0,profile=release,valgrind=3.28.0.hotpath-rs-2
-    steps:
-      # replaces the `Install valgrind` apt step
-      - uses: hotpath-rs/setup-valgrind@v1.1.0
-        with:
-          version: 3.28.0.hotpath-rs-2
-```
+{{#include ../agent/init_cloud.md:arm64_changes}}
 
 Everything else stays as in the x86_64 workflows: one build, the native run, the Callgrind run with `HOTPATH_MERGE_REPORT`, the `test -s` and `jq` checks. The Valgrind step changes because ARM64 needs the [patched build](callgrind.md#arm64-linux), installed by [hotpath-rs/setup-valgrind](https://github.com/hotpath-rs/setup-valgrind). hotpath.rs refuses ARM64 instruction counts from any other build, so changing only `runs-on` gives a rejected upload (see [troubleshooting](#troubleshooting)).
 
@@ -410,42 +205,7 @@ x86_64 and ARM64 counts are not comparable: the same code executes a different n
 
 Without Valgrind, the benchmark runs once and uploads its native report:
 
-```yaml
-name: Benchmark
-
-on:
-  push:
-    branches: [main]
-  pull_request:
-
-jobs:
-  benchmark:
-    name: benchmark
-    # Fork pull requests get no `id-token: write`, so there is nothing to upload.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: read
-      id-token: write # the upload authenticates with the job's OIDC token
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: "1.99.0"
-      - uses: Swatinem/rust-cache@v2
-      - name: Run benchmark and upload report
-        env:
-          HOTPATH_UPLOAD: fail-on-error
-          HOTPATH_UPLOAD_RESPONSE_PATH: ${{ github.workspace }}/upload.json
-          HOTPATH_BENCHMARK: my_benchmark
-          HOTPATH_USER_METADATA: runner=${{ runner.os }}-${{ runner.arch }},toolchain=1.99.0,profile=release
-          HOTPATH_OUTPUT_FORMAT: none
-        run: |
-          cargo run -q --release --example my_benchmark \
-            --features hotpath-alloc,hotpath-cloud
-          test -s "$HOTPATH_UPLOAD_RESPONSE_PATH"
-```
+{{#include ../agent/init_cloud.md:workflow_native}}
 
 The build needs no `hotpath-callgrind` feature. In the fork setup, both jobs take the same shape: no Valgrind, no native step and no merge, one `cargo run`; the pull request job keeps writing `report.json` and storing it as the artifact.
 
@@ -459,48 +219,15 @@ Give every benchmark its own `HOTPATH_BENCHMARK` name. Each series has its own b
 
 In the same-repository setup, each benchmark can be its own workflow or a job in a shared one: every job uploads its own report.
 
-In the fork setup, each benchmark needs its own workflow with a unique `name:`. The relay receives one `workflow_run` event per workflow run and relays one report from it, so a second benchmark job in the same workflow would never be uploaded (the matrix setup below is the exception). One relay workflow serves every benchmark workflow: list them all in `workflows:` and look up the series from the name of the workflow that triggered the run. Artifacts belong to one run, so every pull request job can keep the default `hotpath-report` artifact with `report.json` in it, without collisions:
+In the fork setup, each benchmark needs its own workflow with a unique `name:`. The relay receives one `workflow_run` event per workflow run and relays one report from it, so a second benchmark job in the same workflow would never be uploaded (the matrix setup below is the exception). One relay workflow serves every benchmark workflow: list them all in `workflows:` and look up the series from the name of the workflow that triggered the run. Artifacts belong to one run, so every pull request job can keep the default `hotpath-report` artifact with `report.json` in it, without collisions. In the [relay workflow](#the-relay-workflow), change `workflows:` and the `benchmark` input:
 
-```yaml
-name: Benchmark relay
-
-on:
-  workflow_run:
-    workflows: ["Benchmark", "Parser benchmark"]
-    types: [completed]
-
-permissions: {}
-
-jobs:
-  relay:
-    # only successful pull request runs have a report; the action checks this too
-    if: >-
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      actions: read
-      id-token: write
-      pull-requests: read
-    concurrency: # a newer run of the same benchmark and branch supersedes an older one
-      group: hotpath-relay-${{ github.event.workflow_run.name }}-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
-      cancel-in-progress: true
-    steps:
-      - uses: hotpath-rs/hotpath-relay@{{RELAY_RELEASE_TAG}}
-        with:
-          # benchmark workflow `name:` -> its `HOTPATH_BENCHMARK`
-          benchmark: ${{ fromJSON('{"Benchmark":"my_benchmark","Parser benchmark":"parser"}')[github.event.workflow_run.name] }}
-```
+{{#include ../agent/init_cloud.md:relay_several}}
 
 Keep `workflows:` and the lookup in sync: a workflow missing from `workflows:` is never relayed, and one missing from the lookup is relayed with an empty `benchmark`, which fails the relay.
 
 When the benchmark workflows differ in `artifact_name`, `report_file` or `source_root` (for example a benchmark built in a nested Cargo workspace), look those up the same way, listing only the workflows that differ and falling back to the default for the rest:
 
-```yaml
-          artifact_name: ${{ fromJSON('{"Parser benchmark":"parser-report"}')[github.event.workflow_run.name] || 'hotpath-report' }}
-          source_root: ${{ fromJSON('{"Parser benchmark":"parser"}')[github.event.workflow_run.name] || '' }}
-```
+{{#include ../agent/init_cloud.md:relay_lookups}}
 
 List each benchmark workflow in exactly one relay: a workflow named in two relays' `workflows:` is uploaded twice.
 

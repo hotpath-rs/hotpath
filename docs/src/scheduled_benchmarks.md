@@ -34,68 +34,7 @@ Install the GitHub App, add the `hotpath-cloud` feature and commit a policy file
 
 Save it as its own file, such as `.github/workflows/scheduled-benchmark.yml`. It requires `hotpath` `0.34.0` or newer.
 
-```yaml
-name: Scheduled benchmark
-
-on:
-  schedule:
-    - cron: "23 4 * * *" # every day at 04:23 UTC
-  workflow_dispatch:
-
-# Avoid overlapping benchmark runs on the same branch.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
-
-jobs:
-  benchmark:
-    name: scheduled benchmark
-    # Instruction counts depend on the Valgrind build, the Rust toolchain and
-    # the OS, so all three are pinned.
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      id-token: write # the upload authenticates with the job's OIDC token
-    env:
-      HOTPATH_SCHEDULED: "true" # manual runs join the scheduled runs
-      HOTPATH_BENCHMARK: my_benchmark
-      HOTPATH_USER_METADATA: runner=Linux-X64,toolchain=1.99.0,profile=release,valgrind=3.26.0
-      HOTPATH_OUTPUT_FORMAT: json
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: "1.99.0"
-      - uses: Swatinem/rust-cache@v2
-      - name: Install valgrind
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y valgrind=1:3.26.0-0ubuntu1
-          valgrind --version
-      - name: Build benchmark
-        run: |
-          cargo build -q --release --example my_benchmark \
-            --features hotpath-alloc,hotpath-cloud,hotpath-callgrind
-      - name: Run benchmark natively
-        env:
-          HOTPATH_OUTPUT_PATH: ${{ runner.temp }}/native.json
-        run: target/release/examples/my_benchmark
-      - name: Run benchmark under Callgrind and upload the merged report
-        env:
-          HOTPATH_UPLOAD: fail-on-error
-          HOTPATH_UPLOAD_RESPONSE_PATH: ${{ github.workspace }}/upload.json
-          HOTPATH_OUTPUT_PATH: ${{ runner.temp }}/merged.json
-          HOTPATH_MERGE_REPORT: ${{ runner.temp }}/native.json
-          HOTPATH_CALLGRIND_OUT_FILE: ${{ runner.temp }}/callgrind.out.%p
-        run: |
-          valgrind -q --tool=callgrind --instr-atstart=no \
-            --callgrind-out-file="$HOTPATH_CALLGRIND_OUT_FILE" \
-            target/release/examples/my_benchmark
-          test -s "$HOTPATH_UPLOAD_RESPONSE_PATH"
-          jq -e '.meta.run == "merged" and (.functions_icount.data | length > 0) and (.functions_timing.data | length > 0)' \
-            "$HOTPATH_OUTPUT_PATH" > /dev/null
-```
+{{#include ../agent/init_cloud.md:workflow_scheduled}}
 
 The steps are the same as in the pull request workflow; [CI integration](ci_integration.md#pull-requests-from-the-same-repository) explains each of them. What is specific to scheduled runs:
 
