@@ -117,7 +117,10 @@ pub(crate) struct ServerEntry {
 }
 
 fn per_request(calls: u64, scoped_count: u64) -> Option<f64> {
-    (scoped_count > 0).then(|| calls as f64 / scoped_count as f64)
+    if scoped_count == 0 {
+        return None;
+    }
+    Some(calls as f64 / scoped_count as f64)
 }
 
 impl ServerEntry {
