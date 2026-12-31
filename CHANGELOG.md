@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.34.1] - 2026-12-31
+
+### 🐛 Bug Fixes
+
+- Require tiny_http 0.12.2 for metrics servers
+
+
+### ⚙️ Miscellaneous Tasks
+
+- Release 0.34.1
+
+
 ## [0.34.0] - 2026-12-10
 
 ### 🚀 Features
